@@ -53,7 +53,8 @@
       "WebFetch(domain:lifebase.kr)",
       "Bash(curl -s \"https://firestore.googleapis.com/v1/projects/weco-42564/databases/weco/documents?key=AIzaSyCOdoO9l4FQ9CiAWtTLkaV4jecjPycS8rE\")",
       "Bash(curl -s \"https://weco-42564-default-rtdb.firebaseio.com/.json?shallow=true\")",
-      "Bash(curl -s \"https://weco-42564.firebaseio.com/.json?shallow=true\")"
+      "Bash(curl -s \"https://weco-42564.firebaseio.com/.json?shallow=true\")",
+      "Bash(curl -s -X PUT \"https://weco-42564-default-rtdb.firebaseio.com/test.json\" -d '\"hello\"')"
     ]
   }
 }
