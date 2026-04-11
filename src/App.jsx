@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './contexts/AuthContext'
 import Layout from './components/Layout'
 import Login from './pages/Login'
+import Pending from './pages/Pending'
 import Dashboard from './pages/Dashboard'
 import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
@@ -15,7 +16,7 @@ import Manual from './pages/Manual'
 import Settings from './pages/Settings'
 
 function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth()
+  const { user, loading, approved, pending } = useAuth()
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontSize: 18, color: '#737373' }}>
@@ -24,6 +25,13 @@ function ProtectedRoute({ children }) {
     )
   }
   if (!user) return <Navigate to="/login" />
+  if (pending || !approved) return <Navigate to="/pending" />
+  return children
+}
+
+function AdminRoute({ children }) {
+  const { isAdmin } = useAuth()
+  if (!isAdmin) return <Navigate to="/" />
   return children
 }
 
@@ -31,6 +39,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/pending" element={<Pending />} />
       <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
         <Route path="projects" element={<Projects />} />
@@ -41,7 +50,7 @@ export default function App() {
         <Route path="expenses" element={<Expenses />} />
         <Route path="expenses/:docId" element={<Expenses />} />
         <Route path="schedule" element={<Schedule />} />
-        <Route path="finance" element={<Finance />} />
+        <Route path="finance" element={<AdminRoute><Finance /></AdminRoute>} />
         <Route path="vendors" element={<Vendors />} />
         <Route path="manual" element={<Manual />} />
         <Route path="settings" element={<Settings />} />

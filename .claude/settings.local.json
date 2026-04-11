@@ -20,7 +20,15 @@
       "Bash(gh auth:*)",
       "Bash(export PATH=\"/Users/younghwanlee/local/node/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\")",
       "Bash(git --version)",
-      "Bash(git config:*)"
+      "Bash(git config:*)",
+      "Bash(/tmp/gh/gh_2.65.0_macOS_arm64/bin/gh auth:*)",
+      "Bash(/tmp/gh/gh_2.65.0_macOS_arm64/bin/gh repo:*)",
+      "Bash(vercel --version)",
+      "Bash(vercel login:*)",
+      "Bash(vercel whoami:*)",
+      "Bash(vercel --yes --prod -e VITE_FIREBASE_API_KEY=AIzaSyCOdoO9l4FQ9CiAWtTLkaV4jecjPycS8rE -e VITE_FIREBASE_AUTH_DOMAIN=weco-42564.firebaseapp.com -e VITE_FIREBASE_PROJECT_ID=weco-42564 -e VITE_FIREBASE_STORAGE_BUCKET=weco-42564.firebasestorage.app -e VITE_FIREBASE_MESSAGING_SENDER_ID=752718280880 -e VITE_FIREBASE_APP_ID=1:752718280880:web:883a21d9482c1c65c5e375)",
+      "Bash(vercel link:*)",
+      "Bash(vercel git:*)"
     ]
   }
 }

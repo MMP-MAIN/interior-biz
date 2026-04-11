@@ -15,7 +15,7 @@ const NAV_ITEMS = [
   ]},
   { label: '운영', items: [
     { to: '/schedule', icon: '\u{1F4C5}', text: '일정 관리' },
-    { to: '/finance', icon: '\u{1F4B0}', text: '재무 관리' },
+    { to: '/finance', icon: '\u{1F4B0}', text: '재무 관리', adminOnly: true },
     { to: '/vendors', icon: '\u{1F3ED}', text: '업체/자재 관리' },
     { to: '/manual', icon: '\u{1F4D6}', text: '운영 매뉴얼' },
     { to: '/settings', icon: '\u2699', text: '설정' }
@@ -23,7 +23,7 @@ const NAV_ITEMS = [
 ]
 
 export default function Sidebar({ open, onClose }) {
-  const { user, logout } = useAuth()
+  const { user, logout, isAdmin } = useAuth()
   const location = useLocation()
 
   return (
@@ -40,7 +40,7 @@ export default function Sidebar({ open, onClose }) {
             <div style={{ color: '#fff', fontWeight: 500 }}>{user.displayName || user.email || '사용자'}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <span className="online-dot on"></span>
-              <span style={{ color: 'var(--gray-400)' }}>실시간 동기화</span>
+              <span style={{ color: 'var(--gray-400)' }}>{isAdmin ? '관리자' : '멤버'}</span>
             </div>
           </div>
           <button
@@ -56,17 +56,19 @@ export default function Sidebar({ open, onClose }) {
         {NAV_ITEMS.map(section => (
           <div key={section.label}>
             <label>{section.label}</label>
-            {section.items.map(item => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-                onClick={onClose}
-              >
-                <span className="icon">{item.icon}</span> {item.text}
-              </NavLink>
-            ))}
+            {section.items
+              .filter(item => !item.adminOnly || isAdmin)
+              .map(item => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+                  onClick={onClose}
+                >
+                  <span className="icon">{item.icon}</span> {item.text}
+                </NavLink>
+              ))}
           </div>
         ))}
       </nav>
