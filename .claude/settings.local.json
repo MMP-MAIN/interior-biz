@@ -35,7 +35,9 @@
       "Bash(vercel env:*)",
       "Bash(vercel --prod --yes --scope mmp-mains-projects)",
       "Bash(vercel deploy:*)",
-      "Bash(netlify deploy:*)"
+      "Bash(netlify deploy:*)",
+      "Bash(vercel project:*)",
+      "Bash(vercel --scope mmp-mains-projects --prod -e VITE_FIREBASE_API_KEY=AIzaSyCOdoO9l4FQ9CiAWtTLkaV4jecjPycS8rE -e VITE_FIREBASE_AUTH_DOMAIN=weco-42564.firebaseapp.com -e VITE_FIREBASE_PROJECT_ID=weco-42564 -e VITE_FIREBASE_STORAGE_BUCKET=weco-42564.firebasestorage.app -e VITE_FIREBASE_MESSAGING_SENDER_ID=752718280880 -e VITE_FIREBASE_APP_ID=1:752718280880:web:883a21d9482c1c65c5e375)"
     ]
   }
 }
