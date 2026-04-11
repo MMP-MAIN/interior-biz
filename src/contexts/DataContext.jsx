@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
-import { doc, setDoc, onSnapshot } from 'firebase/firestore'
-import { db } from '../firebase'
+import { ref, set as rtdbSet, onValue } from 'firebase/database'
+import { rtdb } from '../firebase'
 import { useAuth } from './AuthContext'
 
 const DataContext = createContext(null)
@@ -18,7 +18,6 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } cat
 export function DataProvider({ children }) {
   const { user } = useAuth()
   const [data, setData] = useState(() => {
-    // Initialize from localStorage on first load
     const initial = {}
     COLLECTIONS.forEach(k => { initial[k] = lsGet(k) })
     return initial
@@ -34,39 +33,39 @@ export function DataProvider({ children }) {
     if (!user) return
 
     const unsubs = []
+    const basePath = `users/${user.uid}`
 
     // Listen to each collection
     COLLECTIONS.forEach(k => {
-      const docRef = doc(db, 'users', user.uid, 'appData', k)
-      const unsub = onSnapshot(docRef, (snap) => {
-        if (snap.exists()) {
-          const d = snap.data()
-          const items = d.items || []
+      const dbRef = ref(rtdb, `${basePath}/${k}`)
+      const unsub = onValue(dbRef, (snapshot) => {
+        if (snapshot.exists()) {
+          const val = snapshot.val()
+          const items = val.items || []
           setData(prev => ({ ...prev, [k]: items }))
-          lsSet(k, items) // Backup to localStorage
-          if (d.lastModifiedBy) {
-            setModifiedInfo(prev => ({ ...prev, [k]: { by: d.lastModifiedBy, at: d.lastModifiedAt } }))
+          lsSet(k, items)
+          if (val.lastModifiedBy) {
+            setModifiedInfo(prev => ({ ...prev, [k]: { by: val.lastModifiedBy, at: val.lastModifiedAt } }))
           }
         }
-        // Don't reset to empty if doc doesn't exist - keep localStorage data
       }, (error) => {
-        console.error(`Firestore listener error for ${k}:`, error.message)
+        console.error(`RTDB listener error for ${k}:`, error.message)
       })
-      unsubs.push(unsub)
+      unsubs.push(() => unsub())
     })
 
     // Listen to settings
-    const settingsRef = doc(db, 'users', user.uid, 'appData', 'settings')
-    const unsub = onSnapshot(settingsRef, (snap) => {
-      if (snap.exists()) {
-        const s = snap.data().value || {}
+    const settingsRef = ref(rtdb, `${basePath}/settings`)
+    const unsub = onValue(settingsRef, (snapshot) => {
+      if (snapshot.exists()) {
+        const s = snapshot.val().value || {}
         setSettings(s)
         lsSet('settings', s)
       }
     }, (error) => {
-      console.error('Firestore settings listener error:', error.message)
+      console.error('RTDB settings listener error:', error.message)
     })
-    unsubs.push(unsub)
+    unsubs.push(() => unsub())
 
     unsubscribesRef.current = unsubs
     return () => unsubs.forEach(u => u())
@@ -77,22 +76,19 @@ export function DataProvider({ children }) {
   }, [data])
 
   const set = useCallback(async (k, v) => {
-    // Always update state and localStorage immediately
     setData(prev => ({ ...prev, [k]: v }))
     lsSet(k, v)
 
-    // Then sync to Firestore
     if (user) {
       try {
-        const docRef = doc(db, 'users', user.uid, 'appData', k)
-        await setDoc(docRef, {
+        const dbRef = ref(rtdb, `users/${user.uid}/${k}`)
+        await rtdbSet(dbRef, {
           items: v,
           lastModifiedBy: user.displayName || user.email || 'unknown',
           lastModifiedAt: new Date().toISOString()
         })
       } catch (e) {
-        console.error(`Firestore save error for ${k}:`, e.message)
-        // Data is still safe in localStorage
+        console.error(`RTDB save error for ${k}:`, e.message)
       }
     }
   }, [user])
@@ -104,10 +100,10 @@ export function DataProvider({ children }) {
     lsSet('settings', s)
     if (user) {
       try {
-        const docRef = doc(db, 'users', user.uid, 'appData', 'settings')
-        await setDoc(docRef, { value: s })
+        const dbRef = ref(rtdb, `users/${user.uid}/settings`)
+        await rtdbSet(dbRef, { value: s })
       } catch (e) {
-        console.error('Firestore settings save error:', e.message)
+        console.error('RTDB settings save error:', e.message)
       }
     }
   }, [user])
