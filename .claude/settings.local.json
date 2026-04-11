@@ -45,7 +45,12 @@
       "Bash(netlify link:*)",
       "Bash(netlify init:*)",
       "WebFetch(domain:04noti.com)",
-      "WebFetch(domain:myfarmfix.com)"
+      "WebFetch(domain:myfarmfix.com)",
+      "WebSearch",
+      "WebFetch(domain:www.interiorself.com)",
+      "WebFetch(domain:board48.com)",
+      "WebFetch(domain:www.ajd.co.kr)",
+      "WebFetch(domain:lifebase.kr)"
     ]
   }
 }

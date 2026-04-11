@@ -16,8 +16,14 @@ export default function Dashboard() {
   const activeProjects = projects.filter(p => ['설계', '시공', '마감'].includes(p.status))
   const now = new Date()
   const thisMonth = now.toISOString().slice(0, 7)
-  const monthIncome = finances.filter(f => f.type === 'income' && (f.date || '').startsWith(thisMonth)).reduce((s, f) => s + Number(f.amount || 0), 0)
-  const monthExpense = finances.filter(f => f.type === 'expense' && (f.date || '').startsWith(thisMonth)).reduce((s, f) => s + Number(f.amount || 0), 0)
+
+  // Combine finances + document contract amounts for income
+  const finIncome = finances.filter(f => f.type === 'income' && (f.date || '').startsWith(thisMonth)).reduce((s, f) => s + Number(f.amount || 0), 0)
+  const finExpense = finances.filter(f => f.type === 'expense' && (f.date || '').startsWith(thisMonth)).reduce((s, f) => s + Number(f.amount || 0), 0)
+  // Also count document contract totals by date
+  const docIncome = documents.filter(d => (d.date || '').startsWith(thisMonth)).reduce((s, d) => s + Number(d.conTotal || 0), 0)
+  const monthIncome = finIncome + docIncome
+  const monthExpense = finExpense
 
   // This week's schedule
   const today = new Date()
@@ -31,14 +37,15 @@ export default function Dashboard() {
     return d >= weekStart && d <= weekEnd
   }).sort((a, b) => a.date.localeCompare(b.date))
 
-  // Monthly chart (last 6 months)
+  // Monthly chart (last 6 months) - finances + document contract amounts
   const chartData = []
   for (let i = 5; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
     const ym = d.toISOString().slice(0, 7)
-    const inc = finances.filter(f => f.type === 'income' && (f.date || '').startsWith(ym)).reduce((s, f) => s + Number(f.amount || 0), 0)
+    const fInc = finances.filter(f => f.type === 'income' && (f.date || '').startsWith(ym)).reduce((s, f) => s + Number(f.amount || 0), 0)
+    const dInc = documents.filter(doc => (doc.date || '').startsWith(ym)).reduce((s, doc) => s + Number(doc.conTotal || 0), 0)
     const exp = finances.filter(f => f.type === 'expense' && (f.date || '').startsWith(ym)).reduce((s, f) => s + Number(f.amount || 0), 0)
-    chartData.push({ label: (d.getMonth() + 1) + '월', income: inc, expense: exp })
+    chartData.push({ label: (d.getMonth() + 1) + '월', income: fInc + dInc, expense: exp })
   }
   const maxChart = Math.max(...chartData.map(c => Math.max(c.income, c.expense)), 1)
 
