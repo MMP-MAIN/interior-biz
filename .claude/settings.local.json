@@ -43,7 +43,9 @@
       "Bash(netlify sites:create --name interior-biz-mgmt)",
       "Bash(netlify unlink:*)",
       "Bash(netlify link:*)",
-      "Bash(netlify init:*)"
+      "Bash(netlify init:*)",
+      "WebFetch(domain:04noti.com)",
+      "WebFetch(domain:myfarmfix.com)"
     ]
   }
 }

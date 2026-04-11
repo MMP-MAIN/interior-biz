@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useData } from '../contexts/DataContext'
+import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import Modal from '../components/Modal'
 import { SCHEDULE_CATEGORIES } from '../constants/defaults'
 
 export default function Schedule() {
   const { get, set, uid, fmt, today, addActivity } = useData()
+  const { user } = useAuth()
   const { showToast } = useToast()
   const now = new Date()
   const [calY, setCalY] = useState(now.getFullYear())
@@ -45,7 +47,8 @@ export default function Schedule() {
   const save = () => {
     if (!form.title) { alert('일정 제목을 입력하세요.'); return }
     const all = [...schedules]
-    const data = { id: editId || uid(), ...form }
+    const createdBy = editId ? (all.find(s => s.id === editId)?.createdBy || '') : (user?.displayName || user?.email || '')
+    const data = { id: editId || uid(), ...form, createdBy, lastModifiedBy: user?.displayName || user?.email || '', lastModifiedAt: new Date().toISOString() }
     if (editId) { const i = all.findIndex(s => s.id === editId); if (i >= 0) all[i] = data }
     else all.unshift(data)
     set('schedules', all)
@@ -160,7 +163,7 @@ export default function Schedule() {
               <div className="card-header"><h3>{calM + 1}월 일정 ({monthSchedules.length}건)</h3></div>
               <div className="card-body" style={{ padding: 0 }}>
                 <table>
-                  <thead><tr><th>날짜</th><th>카테고리</th><th>제목</th><th>프로젝트</th><th>메모</th><th>관리</th></tr></thead>
+                  <thead><tr><th>날짜</th><th>카테고리</th><th>제목</th><th>프로젝트</th><th>등록자</th><th>관리</th></tr></thead>
                   <tbody>
                     {monthSchedules.map(s => (
                       <tr key={s.id}>
@@ -168,7 +171,7 @@ export default function Schedule() {
                         <td><span className="badge" style={{ background: catColor(s.category), color: '#fff' }}>{s.category}</span></td>
                         <td><strong>{s.title}</strong></td>
                         <td>{getProjectName(s.projectId) || '-'}</td>
-                        <td style={{ fontSize: 13, color: 'var(--gray-500)' }}>{s.memo || '-'}</td>
+                        <td style={{ fontSize: 12, color: 'var(--gray-500)' }}>{s.createdBy || '-'}</td>
                         <td style={{ whiteSpace: 'nowrap' }}>
                           <button className="btn btn-outline btn-sm" onClick={() => openModal(null, s.id)}>수정</button>
                           <button className="btn btn-danger btn-sm" style={{ marginLeft: 4 }} onClick={() => deleteSchedule(s.id)}>삭제</button>
@@ -195,7 +198,7 @@ export default function Schedule() {
               </div>
             ) : (
               <table>
-                <thead><tr><th>날짜</th><th>카테고리</th><th>제목</th><th>프로젝트</th><th>메모</th><th>관리</th></tr></thead>
+                <thead><tr><th>날짜</th><th>카테고리</th><th>제목</th><th>프로젝트</th><th>등록자</th><th>관리</th></tr></thead>
                 <tbody>
                   {allSorted.map(s => (
                     <tr key={s.id}>
