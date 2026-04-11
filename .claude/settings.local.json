@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm create:*)",
+      "Bash(export PATH=\"/usr/local/bin:/opt/homebrew/bin:$HOME/.nvm/versions/node/*/bin:$PATH\")",
+      "Read(//opt/homebrew/bin/**)",
+      "Read(//Users/younghwanlee/**)",
+      "Bash(export PATH=\"/Users/younghwanlee/local/node/bin:$PATH\")",
+      "Bash(npm --version)",
+      "Bash(yes)",
+      "Bash(npx create-vite@latest . --template react)",
+      "Bash(npm init:*)",
+      "Bash(npm install:*)",
+      "Bash(npx vite:*)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(npx firebase-tools:*)",
+      "Bash(npm ls:*)",
+      "Bash(script -q /dev/null npx firebase-tools login)",
+      "Bash(printf 'n\\\\n')",
+      "Bash(gh auth:*)",
+      "Bash(export PATH=\"/Users/younghwanlee/local/node/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\")",
+      "Bash(git --version)",
+      "Bash(git config:*)"
+    ]
+  }
+}

@@ -1,0 +1,391 @@
+import { useState, useEffect, useCallback } from 'react'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useData } from '../contexts/DataContext'
+import { useToast } from '../contexts/ToastContext'
+import { WORK_TYPES, AREAS, DEFAULT_ARTICLES } from '../constants/defaults'
+import { PRESET_ITEMS } from '../constants/presets'
+
+const emptyRow = () => ({ name: '', spec: '', qty: 1, unit: '식', exMat: 0, exLab: 0, exExp: 0, conMat: 0, conLab: 0, conExp: 0 })
+const emptySection = () => ({ workType: '인테리어공사', area: '거실', margin: 25, items: [emptyRow()] })
+
+export default function Documents() {
+  const { id: editId } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { get, set, uid, fmt, today, addActivity } = useData()
+  const { showToast } = useToast()
+
+  const [docId, setDocId] = useState('')
+  const [form, setForm] = useState({ clientId: '', projectId: '', date: today(), workName: '', workLocation: '', area: '', startDate: '', endDate: '', pay1: 40, pay2: 30, pay3: 20, pay4: 10, vat: true, paymentTerms: '' })
+  const [sections, setSections] = useState([emptySection()])
+  const [extraItems, setExtraItems] = useState([])
+  const [articles, setArticles] = useState(DEFAULT_ARTICLES.map(a => ({ ...a, clauses: a.clauses.map(c => ({ ...c })) })))
+  const [showPreset, setShowPreset] = useState({})
+
+  const projects = get('projects')
+  const clients = get('clients')
+
+  // Load doc for editing
+  useEffect(() => {
+    if (editId) {
+      const docs = get('documents')
+      const d = docs.find(x => x.id === editId)
+      if (d) {
+        setDocId(d.id)
+        setForm({ clientId: d.clientId || '', projectId: d.projectId || '', date: d.date || today(), workName: d.workName || '', workLocation: d.workLocation || '', area: d.area || '', startDate: d.period?.startDate || '', endDate: d.period?.endDate || '', pay1: d.pay1 || 40, pay2: d.pay2 || 30, pay3: d.pay3 || 20, pay4: d.pay4 || 10, vat: d.vat !== false, paymentTerms: d.paymentTerms || '' })
+        if (d.sections?.length) setSections(d.sections.map(s => ({ ...s, items: s.items.map(it => ({ ...it })) })))
+        if (d.extraItems?.length) setExtraItems(d.extraItems.map(it => ({ ...it })))
+        if (d.articles?.length) setArticles(d.articles.map(a => ({ ...a, clauses: a.clauses.map(c => ({ ...c })) })))
+      }
+    }
+  }, [editId])
+
+  // Pre-fill from project navigation
+  useEffect(() => {
+    if (location.state?.projectId && !editId) {
+      const p = projects.find(x => x.id === location.state.projectId)
+      if (p) {
+        const c = clients.find(x => x.id === p.clientId) || {}
+        setForm(prev => ({ ...prev, projectId: p.id, clientId: p.clientId || '', workName: p.name || '', workLocation: c.address || '', area: p.area ? p.area + '평' : '', startDate: p.startDate || '', endDate: p.endDate || '' }))
+      }
+    }
+  }, [location.state])
+
+  // Calc totals
+  const calcSectionTotal = (sec, type) => {
+    return sec.items.reduce((s, it) => {
+      const qty = Number(it.qty || 0)
+      if (type === 'ex') return s + qty * ((Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0))
+      return s + qty * ((Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0))
+    }, 0)
+  }
+
+  const exTotal = sections.reduce((s, sec) => s + calcSectionTotal(sec, 'ex'), 0)
+  const conTotal = sections.reduce((s, sec) => s + calcSectionTotal(sec, 'con'), 0)
+  const extraTotal = extraItems.reduce((s, it) => s + Number(it.qty || 0) * ((Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0)), 0)
+
+  const updateItem = (si, ii, field, value) => {
+    const newSections = sections.map((sec, i) => {
+      if (i !== si) return sec
+      return { ...sec, items: sec.items.map((it, j) => j === ii ? { ...it, [field]: value } : it) }
+    })
+    setSections(newSections)
+  }
+
+  const applyMargin = (si) => {
+    const sec = sections[si]
+    const margin = Number(sec.margin || 0) / 100
+    const newSections = sections.map((s, i) => {
+      if (i !== si) return s
+      return {
+        ...s, items: s.items.map(it => ({
+          ...it,
+          conMat: Math.round((Number(it.exMat) || 0) * (1 + margin)),
+          conLab: Math.round((Number(it.exLab) || 0) * (1 + margin)),
+          conExp: Math.round((Number(it.exExp) || 0) * (1 + margin))
+        }))
+      }
+    })
+    setSections(newSections)
+  }
+
+  const addPresetItem = (si, preset) => {
+    const newSections = [...sections]
+    newSections[si] = {
+      ...newSections[si],
+      items: [...newSections[si].items, { name: preset.name, spec: preset.spec || '', qty: 1, unit: preset.unit || '식', exMat: preset.exMat || 0, exLab: preset.exLab || 0, exExp: preset.exExp || 0, conMat: 0, conLab: 0, conExp: 0 }]
+    }
+    setSections(newSections)
+    showToast(`"${preset.name}" 항목 추가됨`)
+  }
+
+  const save = () => {
+    if (!form.clientId && !form.workName) { alert('고객 또는 공사명을 입력하세요.'); return }
+    const docs = [...get('documents')]
+    const existingId = docId || editId
+    const number = existingId ? (docs.find(d => d.id === existingId)?.number || '') : `EST-${new Date().getFullYear()}-${String(docs.length + 1).padStart(3, '0')}`
+
+    const docData = {
+      id: existingId || uid(), number,
+      clientId: form.clientId, projectId: form.projectId, date: form.date,
+      workName: form.workName, workLocation: form.workLocation, area: form.area,
+      period: { startDate: form.startDate, endDate: form.endDate },
+      conTotal, exTotal,
+      pay1: Number(form.pay1), pay2: Number(form.pay2), pay3: Number(form.pay3), pay4: Number(form.pay4),
+      sections, extraItems, articles,
+      vat: form.vat, paymentTerms: form.paymentTerms
+    }
+
+    if (existingId) {
+      const i = docs.findIndex(d => d.id === existingId)
+      if (i >= 0) docs[i] = docData; else docs.unshift(docData)
+    } else {
+      docs.unshift(docData)
+    }
+    set('documents', docs)
+    setDocId(docData.id)
+    addActivity(`문서 "${number}" ${existingId ? '수정' : '작성'}`)
+    showToast(`문서 저장 완료`)
+    if (!editId) navigate(`/documents/${docData.id}`, { replace: true })
+  }
+
+  const clearForm = () => {
+    setDocId('')
+    setForm({ clientId: '', projectId: '', date: today(), workName: '', workLocation: '', area: '', startDate: '', endDate: '', pay1: 40, pay2: 30, pay3: 20, pay4: 10, vat: true, paymentTerms: '' })
+    setSections([emptySection()])
+    setExtraItems([])
+    setArticles(DEFAULT_ARTICLES.map(a => ({ ...a, clauses: a.clauses.map(c => ({ ...c })) })))
+    navigate('/documents', { replace: true })
+  }
+
+  const printEstimate = () => {
+    const s = get('settings') || {}
+    const cl = clients.find(c => c.id === form.clientId) || {}
+    const vatAmt = form.vat ? Math.round(conTotal * 0.1) : 0
+    const grandTotal = conTotal + vatAmt
+
+    const w = window.open('', '', 'width=900,height=700')
+    let secHtml = ''
+    sections.forEach(sec => {
+      secHtml += `<tr class="sec-header"><td colspan="7" style="background:#f0f0f0;font-weight:700;border-top:2px solid #999;">${sec.workType} (${sec.area})</td></tr>`
+      sec.items.forEach(it => {
+        const conUnit = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
+        const conAmt = Number(it.qty || 0) * conUnit
+        secHtml += `<tr><td>${it.name}</td><td>${it.spec || ''}</td><td class="num">${it.unit}</td><td class="num">${Number(it.qty || 0).toLocaleString()}</td><td class="num">${conUnit.toLocaleString()}</td><td class="num">${conAmt.toLocaleString()}</td><td></td></tr>`
+      })
+    })
+
+    w.document.write(`<!DOCTYPE html><html><head><title>견적서</title>
+    <style>body{font-family:'Pretendard','Noto Sans KR',sans-serif;padding:15mm 12mm;color:#111;font-size:11pt;line-height:1.5;max-width:210mm;margin:0 auto;}
+    h1{text-align:center;font-size:22pt;font-weight:800;letter-spacing:2px;border-bottom:3px solid #111;padding-bottom:12px;margin-bottom:16px;}
+    .info{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin-bottom:16px;font-size:10pt;}.info .label{color:#555;font-weight:600;}
+    .total-box{border:2px solid #111;border-radius:6px;padding:12px 20px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;font-size:12pt;}.total-box .amount{font-size:18pt;font-weight:800;}
+    table{width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:12px;}th{background:#f5f5f5;border:1px solid #ccc;padding:6px 8px;font-weight:700;text-align:center;}td{border:1px solid #ddd;padding:5px 8px;}.num{text-align:right;}
+    .pay-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;font-size:9.5pt;}.pay-card{border:1px solid #ccc;border-radius:4px;padding:8px;text-align:center;}.plabel{font-size:9pt;color:#555;font-weight:600;}.pvalue{font-size:13pt;font-weight:700;margin-top:2px;}
+    .footer{margin-top:24px;padding-top:12px;border-top:2px solid #111;display:flex;justify-content:space-between;font-size:10pt;}.stamp{text-align:right;}.company{font-size:14pt;font-weight:700;}
+    @page{margin:15mm 12mm;size:A4;}
+    </style></head><body>
+    <h1>견 적 서</h1>
+    <div class="info">
+      <div><span class="label">공사명: </span>${form.workName || '-'}</div>
+      <div><span class="label">작성일: </span>${form.date || '-'}</div>
+      <div><span class="label">현장: </span>${form.workLocation || '-'}</div>
+      <div><span class="label">면적: </span>${form.area || '-'}</div>
+      <div><span class="label">공사기간: </span>${form.startDate || '-'} ~ ${form.endDate || '-'}</div>
+      <div><span class="label">고객: </span>${cl.name || '-'} ${cl.phone || ''}</div>
+    </div>
+    <div class="total-box"><div>합계금액 (부가세 ${form.vat ? '포함' : '별도'})</div><div class="amount">${grandTotal.toLocaleString()}원</div></div>
+    <div class="pay-grid">
+      <div class="pay-card"><div class="plabel">계약금 (${form.pay1}%)</div><div class="pvalue">${Math.round(conTotal * form.pay1 / 100).toLocaleString()}원</div></div>
+      <div class="pay-card"><div class="plabel">착수금 (${form.pay2}%)</div><div class="pvalue">${Math.round(conTotal * form.pay2 / 100).toLocaleString()}원</div></div>
+      <div class="pay-card"><div class="plabel">중도금 (${form.pay3}%)</div><div class="pvalue">${Math.round(conTotal * form.pay3 / 100).toLocaleString()}원</div></div>
+      <div class="pay-card"><div class="plabel">잔금 (${form.pay4}%)</div><div class="pvalue">${Math.round(conTotal * form.pay4 / 100).toLocaleString()}원</div></div>
+    </div>
+    <table><thead><tr><th>품명</th><th>규격</th><th>단위</th><th>수량</th><th>단가</th><th>금액</th><th>비고</th></tr></thead>
+    <tbody>${secHtml}</tbody>
+    <tfoot><tr><td colspan="5" style="text-align:right;font-weight:700;border-top:2px solid #111;">공사비 소계</td><td class="num" style="font-weight:700;border-top:2px solid #111;">${conTotal.toLocaleString()}</td><td style="border-top:2px solid #111;"></td></tr>
+    ${form.vat ? `<tr><td colspan="5" style="text-align:right;">부가세 (10%)</td><td class="num">${vatAmt.toLocaleString()}</td><td></td></tr>` : ''}
+    <tr><td colspan="5" style="text-align:right;font-weight:800;font-size:11pt;">총 합계</td><td class="num" style="font-weight:800;font-size:11pt;">${grandTotal.toLocaleString()}</td><td></td></tr>
+    </tfoot></table>
+    <div class="footer"><div><div style="font-size:9pt;color:#555;">위와 같이 견적합니다.</div></div><div class="stamp"><div class="company">${s.company || '회사명'}</div><div style="font-size:9pt;color:#555;">${s.phone || ''} | ${s.email || ''}</div></div></div>
+    </body></html>`)
+    w.document.close()
+    setTimeout(() => w.print(), 300)
+  }
+
+  return (
+    <div>
+      <div className="page-header">
+        <h2>문서 작성</h2>
+        <div className="btn-group">
+          <button className="btn btn-outline" onClick={printEstimate} style={{ background: '#1a73e8', color: '#fff', borderColor: '#1a73e8' }}>&#128424; 견적서 인쇄</button>
+          <button className="btn btn-outline" onClick={clearForm}>&#128260; 새 문서</button>
+        </div>
+      </div>
+
+      {/* Step 1: Basic Info */}
+      <div className="card">
+        <div className="card-header"><h3 className="step-title"><span className="step-badge">1</span> 기본 정보</h3></div>
+        <div className="card-body">
+          <div className="form-row-3">
+            <div className="form-group"><label>고객 선택</label>
+              <select value={form.clientId} onChange={e => setForm({ ...form, clientId: e.target.value })}>
+                <option value="">-- 선택 --</option>
+                {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label>프로젝트 선택</label>
+              <select value={form.projectId} onChange={e => {
+                const p = projects.find(x => x.id === e.target.value)
+                if (p) {
+                  const c = clients.find(x => x.id === p.clientId) || {}
+                  setForm({ ...form, projectId: e.target.value, clientId: p.clientId || form.clientId, workName: p.name || form.workName, workLocation: c.address || form.workLocation, area: p.area ? p.area + '평' : form.area })
+                } else {
+                  setForm({ ...form, projectId: e.target.value })
+                }
+              }}>
+                <option value="">-- 선택 --</option>
+                {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label>작성일</label><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+          </div>
+          <div className="form-row">
+            <div className="form-group"><label>공사명</label><input value={form.workName} onChange={e => setForm({ ...form, workName: e.target.value })} /></div>
+            <div className="form-group"><label>현장주소</label><input value={form.workLocation} onChange={e => setForm({ ...form, workLocation: e.target.value })} /></div>
+          </div>
+          <div className="form-row-3">
+            <div className="form-group"><label>면적</label><input value={form.area} onChange={e => setForm({ ...form, area: e.target.value })} /></div>
+            <div className="form-group"><label>시작일</label><input type="date" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} /></div>
+            <div className="form-group"><label>종료일</label><input type="date" value={form.endDate} onChange={e => setForm({ ...form, endDate: e.target.value })} /></div>
+          </div>
+        </div>
+      </div>
+
+      {/* Step 2: Work Sections */}
+      <div className="card">
+        <div className="card-header">
+          <h3 className="step-title"><span className="step-badge">2</span> 공사 내역</h3>
+          <button className="btn btn-outline btn-sm" onClick={() => setSections([...sections, emptySection()])}>+ 공종 추가</button>
+        </div>
+        <div className="card-body">
+          <div className="section-summary">
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+              <div>실행가: <strong>{fmt(exTotal)}원</strong></div>
+              <div>소비자가: <strong>{fmt(conTotal)}원</strong></div>
+              <div>마진: <strong>{fmt(conTotal - exTotal)}원</strong> ({exTotal > 0 ? Math.round((conTotal - exTotal) / exTotal * 100) : 0}%)</div>
+            </div>
+          </div>
+
+          {sections.map((sec, si) => (
+            <div key={si} className="doc-section">
+              <div className="section-head">
+                <select value={sec.workType} onChange={e => { const ns = [...sections]; ns[si] = { ...ns[si], workType: e.target.value }; setSections(ns) }}>
+                  {WORK_TYPES.map(t => <option key={t}>{t}</option>)}
+                </select>
+                <select value={sec.area} onChange={e => { const ns = [...sections]; ns[si] = { ...ns[si], area: e.target.value }; setSections(ns) }}>
+                  {AREAS.map(a => <option key={a}>{a}</option>)}
+                </select>
+                <span style={{ fontSize: 11 }}>마진</span>
+                <input type="number" value={sec.margin} style={{ width: 50 }} onChange={e => { const ns = [...sections]; ns[si] = { ...ns[si], margin: Number(e.target.value) }; setSections(ns) }} />
+                <span style={{ fontSize: 11 }}>%</span>
+                <button className="btn btn-sm btn-outline" onClick={() => applyMargin(si)}>마진 적용</button>
+                <button className="btn btn-sm btn-outline" onClick={() => setShowPreset({ ...showPreset, [si]: !showPreset[si] })}>자주쓰는 항목</button>
+                {sections.length > 1 && <button className="btn btn-sm btn-danger" onClick={() => setSections(sections.filter((_, i) => i !== si))}>삭제</button>}
+              </div>
+
+              {showPreset[si] && (
+                <div style={{ background: '#fff', border: '2px solid #e5e5e5', borderRadius: 14, padding: 16, marginBottom: 12 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                    <thead><tr style={{ background: 'var(--gray-100)', borderBottom: '2px solid var(--gray-300)' }}>
+                      <th style={{ padding: '6px 4px', width: 30 }}></th><th style={{ padding: '6px 4px', textAlign: 'left' }}>품명</th><th style={{ padding: '6px 4px' }}>규격</th><th style={{ padding: '6px 4px' }}>단위</th><th style={{ padding: '6px 4px', textAlign: 'right' }}>재료비</th><th style={{ padding: '6px 4px', textAlign: 'right' }}>노무비</th><th style={{ padding: '6px 4px', textAlign: 'right' }}>합계</th>
+                    </tr></thead>
+                    <tbody>
+                      {(PRESET_ITEMS[sec.workType] || PRESET_ITEMS['기타공사'] || []).map((it, pi) => (
+                        <tr key={pi} style={{ borderBottom: '1px solid var(--gray-200)', cursor: 'pointer' }}>
+                          <td style={{ padding: '5px 4px', textAlign: 'center' }}><button onClick={() => addPresetItem(si, it)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14 }}>&#10133;</button></td>
+                          <td style={{ padding: '5px 4px', fontWeight: 600 }}>{it.name}</td>
+                          <td style={{ padding: '5px 4px', color: 'var(--gray-500)', fontSize: 11 }}>{it.spec || ''}</td>
+                          <td style={{ padding: '5px 4px', textAlign: 'center' }}>{it.unit}</td>
+                          <td style={{ padding: '5px 4px', textAlign: 'right' }}>{fmt(it.exMat)}</td>
+                          <td style={{ padding: '5px 4px', textAlign: 'right' }}>{fmt(it.exLab)}</td>
+                          <td style={{ padding: '5px 4px', textAlign: 'right', fontWeight: 700 }}>{fmt((it.exMat || 0) + (it.exLab || 0) + (it.exExp || 0))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <table>
+                <thead><tr>
+                  <th style={{ width: '15%' }}>품명</th><th style={{ width: '10%' }}>규격</th><th style={{ width: '5%' }}>단위</th><th style={{ width: '5%' }}>수량</th>
+                  <th style={{ width: '8%' }}>실행재료</th><th style={{ width: '8%' }}>실행노무</th><th style={{ width: '8%' }}>실행경비</th>
+                  <th style={{ width: '8%' }}>계약재료</th><th style={{ width: '8%' }}>계약노무</th><th style={{ width: '8%' }}>계약경비</th>
+                  <th style={{ width: '5%' }}></th>
+                </tr></thead>
+                <tbody>
+                  {sec.items.map((it, ii) => (
+                    <tr key={ii}>
+                      <td><input className="tbl-input" value={it.name} onChange={e => updateItem(si, ii, 'name', e.target.value)} /></td>
+                      <td><input className="tbl-input" value={it.spec} onChange={e => updateItem(si, ii, 'spec', e.target.value)} /></td>
+                      <td><input className="tbl-input" value={it.unit} onChange={e => updateItem(si, ii, 'unit', e.target.value)} /></td>
+                      <td><input className="tbl-input tbl-input-num" type="number" value={it.qty} onChange={e => updateItem(si, ii, 'qty', Number(e.target.value))} /></td>
+                      <td><input className="tbl-input tbl-input-num" type="number" value={it.exMat} onChange={e => updateItem(si, ii, 'exMat', Number(e.target.value))} /></td>
+                      <td><input className="tbl-input tbl-input-num" type="number" value={it.exLab} onChange={e => updateItem(si, ii, 'exLab', Number(e.target.value))} /></td>
+                      <td><input className="tbl-input tbl-input-num" type="number" value={it.exExp} onChange={e => updateItem(si, ii, 'exExp', Number(e.target.value))} /></td>
+                      <td><input className="tbl-input tbl-input-num" type="number" value={it.conMat} onChange={e => updateItem(si, ii, 'conMat', Number(e.target.value))} /></td>
+                      <td><input className="tbl-input tbl-input-num" type="number" value={it.conLab} onChange={e => updateItem(si, ii, 'conLab', Number(e.target.value))} /></td>
+                      <td><input className="tbl-input tbl-input-num" type="number" value={it.conExp} onChange={e => updateItem(si, ii, 'conExp', Number(e.target.value))} /></td>
+                      <td>
+                        {sec.items.length > 1 && <button onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.filter((_, j) => j !== ii) }; setSections(ns) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)', fontSize: 16 }}>&times;</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+                <button className="btn btn-outline btn-sm" onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: [...ns[si].items, emptyRow()] }; setSections(ns) }}>+ 항목 추가</button>
+                <div className="section-foot">
+                  실행: {fmt(calcSectionTotal(sec, 'ex'))} | 계약: {fmt(calcSectionTotal(sec, 'con'))}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Step 3: Payment */}
+      <div className="card">
+        <div className="card-header"><h3 className="step-title"><span className="step-badge">3</span> 대금 지급 조건</h3></div>
+        <div className="card-body">
+          <div className="form-row-4">
+            <div className="form-group"><label>계약금 (%)</label><input type="number" value={form.pay1} onChange={e => setForm({ ...form, pay1: Number(e.target.value) })} /></div>
+            <div className="form-group"><label>착수금 (%)</label><input type="number" value={form.pay2} onChange={e => setForm({ ...form, pay2: Number(e.target.value) })} /></div>
+            <div className="form-group"><label>중도금 (%)</label><input type="number" value={form.pay3} onChange={e => setForm({ ...form, pay3: Number(e.target.value) })} /></div>
+            <div className="form-group"><label>잔금 (%)</label><input type="number" value={form.pay4} onChange={e => setForm({ ...form, pay4: Number(e.target.value) })} /></div>
+          </div>
+          <div className="form-row">
+            <div className="form-group"><label><input type="checkbox" checked={form.vat} onChange={e => setForm({ ...form, vat: e.target.checked })} style={{ marginRight: 8 }} />부가세 포함</label></div>
+            <div className="form-group"><label>특이사항</label><input value={form.paymentTerms || ''} onChange={e => setForm({ ...form, paymentTerms: e.target.value })} placeholder="특별 지급조건..." /></div>
+          </div>
+        </div>
+      </div>
+
+      {/* Step 4: Contract Articles */}
+      <div className="card">
+        <div className="card-header">
+          <h3 className="step-title"><span className="step-badge">4</span> 계약 조항</h3>
+          <button className="btn btn-outline btn-sm" onClick={() => setArticles([...articles, { num: articles.length + 1, title: '새 조항', auto: false, clauses: [{ num: 1, text: '' }] }])}>+ 조항 추가</button>
+        </div>
+        <div className="card-body">
+          {articles.map((art, ai) => (
+            <div key={ai} className="article-card" style={{ marginBottom: 10 }}>
+              <div className="article-card-head">
+                <span className="art-num">제{art.num}조</span>
+                <input value={art.title} onChange={e => { const na = [...articles]; na[ai] = { ...na[ai], title: e.target.value }; setArticles(na) }} style={{ flex: 1, border: '1px solid var(--gray-200)', borderRadius: 8, padding: '6px 10px', fontSize: 14, fontWeight: 600 }} />
+                {art.auto && <span style={{ padding: '3px 10px', borderRadius: 12, fontSize: 10, fontWeight: 700, background: '#111', color: '#fff' }}>자동</span>}
+                {articles.length > 1 && <button onClick={() => setArticles(articles.filter((_, i) => i !== ai))} style={{ background: 'none', border: '1px solid var(--gray-200)', borderRadius: 8, width: 32, height: 32, cursor: 'pointer', color: 'var(--gray-400)' }}>&times;</button>}
+              </div>
+              <div className="article-card-body">
+                {art.clauses.map((cl, ci) => (
+                  <div key={ci} className="clause-item">
+                    <div style={{ minWidth: 24, height: 24, borderRadius: 6, background: 'var(--gray-200)', color: 'var(--gray-600)', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>{ci + 1}</div>
+                    <textarea value={cl.text} onChange={e => { const na = [...articles]; na[ai] = { ...na[ai], clauses: na[ai].clauses.map((c, j) => j === ci ? { ...c, text: e.target.value } : c) }; setArticles(na) }} />
+                    {art.clauses.length > 1 && <button onClick={() => { const na = [...articles]; na[ai] = { ...na[ai], clauses: na[ai].clauses.filter((_, j) => j !== ci) }; setArticles(na) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)', fontSize: 16 }}>&times;</button>}
+                  </div>
+                ))}
+                <button className="add-clause-btn" onClick={() => { const na = [...articles]; na[ai] = { ...na[ai], clauses: [...na[ai].clauses, { num: na[ai].clauses.length + 1, text: '' }] }; setArticles(na) }}>+ 조항 추가</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Save Button */}
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 20, marginBottom: 40 }}>
+        <button className="btn btn-primary" onClick={save} style={{ padding: '16px 48px', fontSize: 16 }}>&#128190; 문서 저장</button>
+      </div>
+    </div>
+  )
+}

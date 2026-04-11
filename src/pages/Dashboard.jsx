@@ -1,0 +1,171 @@
+import { useNavigate } from 'react-router-dom'
+import { useData } from '../contexts/DataContext'
+
+export default function Dashboard() {
+  const { get, fmt } = useData()
+  const navigate = useNavigate()
+
+  const projects = get('projects')
+  const finances = get('finances')
+  const schedules = get('schedules')
+  const activities = get('activities')
+  const documents = get('documents')
+
+  const activeProjects = projects.filter(p => ['설계', '시공', '마감'].includes(p.status))
+  const now = new Date()
+  const thisMonth = now.toISOString().slice(0, 7)
+  const monthIncome = finances.filter(f => f.type === 'income' && (f.date || '').startsWith(thisMonth)).reduce((s, f) => s + Number(f.amount || 0), 0)
+  const monthExpense = finances.filter(f => f.type === 'expense' && (f.date || '').startsWith(thisMonth)).reduce((s, f) => s + Number(f.amount || 0), 0)
+
+  // This week's schedule
+  const today = new Date()
+  const dayOfWeek = today.getDay()
+  const weekStart = new Date(today)
+  weekStart.setDate(today.getDate() - dayOfWeek)
+  const weekEnd = new Date(weekStart)
+  weekEnd.setDate(weekStart.getDate() + 6)
+  const weekSchedules = schedules.filter(s => {
+    const d = new Date(s.date)
+    return d >= weekStart && d <= weekEnd
+  }).sort((a, b) => a.date.localeCompare(b.date))
+
+  // Monthly chart (last 6 months)
+  const chartData = []
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    const ym = d.toISOString().slice(0, 7)
+    const inc = finances.filter(f => f.type === 'income' && (f.date || '').startsWith(ym)).reduce((s, f) => s + Number(f.amount || 0), 0)
+    const exp = finances.filter(f => f.type === 'expense' && (f.date || '').startsWith(ym)).reduce((s, f) => s + Number(f.amount || 0), 0)
+    chartData.push({ label: (d.getMonth() + 1) + '월', income: inc, expense: exp })
+  }
+  const maxChart = Math.max(...chartData.map(c => Math.max(c.income, c.expense)), 1)
+
+  const clients = get('clients')
+  const getClient = (cid) => clients.find(c => c.id === cid) || {}
+
+  return (
+    <div>
+      <div className="page-header">
+        <h2>대시보드</h2>
+        <span style={{ fontSize: 14, color: 'var(--gray-500)' }}>
+          {now.getFullYear()}년 {now.getMonth() + 1}월 {now.getDate()}일
+        </span>
+      </div>
+
+      <div className="quick-grid">
+        <div className="quick-card" onClick={() => navigate('/documents')}>
+          <span className="qc-icon">&#128203;</span>
+          <div className="qc-title">견적서 작성</div>
+          <div className="qc-sub">견적서/상세견적서/계약서</div>
+        </div>
+        <div className="quick-card" onClick={() => navigate('/projects')}>
+          <span className="qc-icon">&#128100;&#128736;</span>
+          <div className="qc-title">고객/프로젝트 등록</div>
+          <div className="qc-sub">고객 + 프로젝트 한번에</div>
+        </div>
+        <div className="quick-card" onClick={() => navigate('/schedule')}>
+          <span className="qc-icon">&#128197;</span>
+          <div className="qc-title">일정 추가</div>
+          <div className="qc-sub">시공/상담/미팅 일정</div>
+        </div>
+        <div className="quick-card" onClick={() => navigate('/finance')}>
+          <span className="qc-icon">&#128176;</span>
+          <div className="qc-title">수입/지출 등록</div>
+          <div className="qc-sub">입금/수금/지출 기록</div>
+        </div>
+      </div>
+
+      <div className="stat-grid">
+        <div className="stat-card blue">
+          <div className="label">진행 중 프로젝트</div>
+          <div className="value">{activeProjects.length}</div>
+        </div>
+        <div className="stat-card green">
+          <div className="label">이번달 수입</div>
+          <div className="value" style={{ fontSize: 20 }}>{fmt(monthIncome)}원</div>
+        </div>
+        <div className="stat-card orange">
+          <div className="label">이번달 지출</div>
+          <div className="value" style={{ fontSize: 20 }}>{fmt(monthExpense)}원</div>
+        </div>
+        <div className="stat-card">
+          <div className="label">총 프로젝트</div>
+          <div className="value">{projects.length}</div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+        <div className="card">
+          <div className="card-header"><h3>진행 중 프로젝트</h3></div>
+          <div className="card-body">
+            {activeProjects.length === 0 ? (
+              <div style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 20 }}>진행 중인 프로젝트가 없습니다</div>
+            ) : activeProjects.slice(0, 5).map(p => {
+              const prog = Number(p.progress || 0)
+              const color = prog >= 80 ? 'green' : prog >= 40 ? 'blue' : 'orange'
+              return (
+                <div key={p.id} style={{ marginBottom: 12, cursor: 'pointer' }} onClick={() => navigate(`/projects/${p.id}`)}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ fontSize: 14 }}>{p.name}</strong>
+                    <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>{prog}%</span>
+                  </div>
+                  <div className="progress-bar"><div className={`fill ${color}`} style={{ width: `${prog}%` }}></div></div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header"><h3>이번 주 일정</h3></div>
+          <div className="card-body">
+            {weekSchedules.length === 0 ? (
+              <div style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 20 }}>이번 주 일정이 없습니다</div>
+            ) : weekSchedules.slice(0, 5).map((s, i) => (
+              <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 10, padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
+                <span style={{ fontSize: 12, color: 'var(--gray-500)', minWidth: 80 }}>{s.date}</span>
+                <span className={`badge badge-${s.category === '시공' ? 'blue' : 'gray'}`}>{s.category}</span>
+                <span style={{ fontSize: 14 }}>{s.title}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginTop: 20 }}>
+        <div className="card">
+          <div className="card-header"><h3>월별 매출</h3></div>
+          <div className="card-body">
+            <div style={{ height: 200, display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+              {chartData.map((c, i) => (
+                <div key={i} style={{ flex: 1, textAlign: 'center' }}>
+                  <div style={{ display: 'flex', gap: 2, justifyContent: 'center', alignItems: 'flex-end', height: 160 }}>
+                    <div style={{ width: '40%', background: '#111', borderRadius: '4px 4px 0 0', height: `${(c.income / maxChart) * 100}%`, minHeight: 2 }}></div>
+                    <div style={{ width: '40%', background: '#ddd', borderRadius: '4px 4px 0 0', height: `${(c.expense / maxChart) * 100}%`, minHeight: 2 }}></div>
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--gray-500)', marginTop: 4 }}>{c.label}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header"><h3>최근 활동</h3></div>
+          <div className="card-body">
+            {activities.length === 0 ? (
+              <div style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 20 }}>활동 기록이 없습니다</div>
+            ) : activities.slice(0, 8).map((a, i) => (
+              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--gray-100)', fontSize: 13 }}>
+                <span>{a.text}</span>
+                <span style={{ color: 'var(--gray-400)', fontSize: 11, whiteSpace: 'nowrap', marginLeft: 8 }}>
+                  {a.date ? new Date(a.date).toLocaleDateString('ko-KR') : ''}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

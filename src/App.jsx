@@ -1,0 +1,51 @@
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { useAuth } from './contexts/AuthContext'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import Projects from './pages/Projects'
+import ProjectDetail from './pages/ProjectDetail'
+import Documents from './pages/Documents'
+import DocList from './pages/DocList'
+import Expenses from './pages/Expenses'
+import Schedule from './pages/Schedule'
+import Finance from './pages/Finance'
+import Vendors from './pages/Vendors'
+import Manual from './pages/Manual'
+import Settings from './pages/Settings'
+
+function ProtectedRoute({ children }) {
+  const { user, loading } = useAuth()
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontSize: 18, color: '#737373' }}>
+        로딩 중...
+      </div>
+    )
+  }
+  if (!user) return <Navigate to="/login" />
+  return children
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+        <Route index element={<Dashboard />} />
+        <Route path="projects" element={<Projects />} />
+        <Route path="projects/:id" element={<ProjectDetail />} />
+        <Route path="documents" element={<Documents />} />
+        <Route path="documents/:id" element={<Documents />} />
+        <Route path="doc-list" element={<DocList />} />
+        <Route path="expenses" element={<Expenses />} />
+        <Route path="expenses/:docId" element={<Expenses />} />
+        <Route path="schedule" element={<Schedule />} />
+        <Route path="finance" element={<Finance />} />
+        <Route path="vendors" element={<Vendors />} />
+        <Route path="manual" element={<Manual />} />
+        <Route path="settings" element={<Settings />} />
+      </Route>
+    </Routes>
+  )
+}
