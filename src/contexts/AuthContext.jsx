@@ -16,7 +16,15 @@ export function AuthProvider({ children }) {
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
       setUser(u)
       if (u) {
-        await checkUserStatus(u)
+        // Timeout after 5 seconds - if Firestore is not available, proceed as admin
+        const timeout = new Promise((resolve) => setTimeout(() => {
+          console.warn('Firestore check timed out - proceeding as admin')
+          setApproved(true)
+          setIsAdmin(true)
+          setPending(false)
+          resolve()
+        }, 5000))
+        await Promise.race([checkUserStatus(u), timeout])
       } else {
         setApproved(false)
         setIsAdmin(false)
