@@ -13,17 +13,23 @@ export function AuthProvider({ children }) {
   const [pending, setPending] = useState(false)
 
   useEffect(() => {
+    // Force loading to false after 3 seconds no matter what
+    const forceTimeout = setTimeout(() => {
+      setLoading(false)
+    }, 3000)
+
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
+      clearTimeout(forceTimeout)
       setUser(u)
       if (u) {
-        // Timeout after 5 seconds - if Firestore is not available, proceed as admin
+        // Timeout after 3 seconds - if Firestore is not available, proceed as admin
         const timeout = new Promise((resolve) => setTimeout(() => {
           console.warn('Firestore check timed out - proceeding as admin')
           setApproved(true)
           setIsAdmin(true)
           setPending(false)
           resolve()
-        }, 5000))
+        }, 3000))
         await Promise.race([checkUserStatus(u), timeout])
       } else {
         setApproved(false)
@@ -32,7 +38,7 @@ export function AuthProvider({ children }) {
       }
       setLoading(false)
     })
-    return unsubscribe
+    return () => { unsubscribe(); clearTimeout(forceTimeout) }
   }, [])
 
   const checkUserStatus = async (u) => {
