@@ -4,6 +4,7 @@ import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
 import { WORK_TYPES, AREAS, DEFAULT_ARTICLES } from '../constants/defaults'
 import { PRESET_ITEMS } from '../constants/presets'
+import MarketPanel from '../components/MarketPanel'
 
 const emptyRow = () => ({ name: '', spec: '', qty: 1, unit: '식', exMat: 0, exLab: 0, exExp: 0, conMat: 0, conLab: 0, conExp: 0 })
 const emptySection = () => ({ workType: '인테리어공사', area: '거실', margin: 25, items: [emptyRow()] })
@@ -138,6 +139,105 @@ export default function Documents() {
     navigate('/documents', { replace: true })
   }
 
+  const handleMarketApply = (name, type, price) => {
+    // Add to last section's last empty row or create new
+    const newSections = [...sections]
+    const lastSec = newSections[newSections.length - 1]
+    if (!lastSec) return
+    const emptyIdx = lastSec.items.findIndex(it => !it.name)
+    if (emptyIdx >= 0) {
+      lastSec.items[emptyIdx] = { ...lastSec.items[emptyIdx], name, qty: 1, exMat: type === 'material' ? price : 0, exLab: type === 'labor' ? price : 0, exExp: 0 }
+    } else {
+      lastSec.items.push({ name, spec: '', qty: 1, unit: '식', exMat: type === 'material' ? price : 0, exLab: type === 'labor' ? price : 0, exExp: type === 'construction' || type === 'etc' ? price : 0, conMat: 0, conLab: 0, conExp: 0 })
+    }
+    setSections(newSections)
+    showToast(`"${name}" ${fmt(price)}원 적용됨`)
+  }
+
+  const printContract = () => {
+    const s = get('settings') || {}
+    const cl = clients.find(c => c.id === form.clientId) || {}
+    const vatAmt = form.vat ? Math.round(conTotal * 0.1) : 0
+    const grandTotal = conTotal + vatAmt
+    const payLabels = ['계약금', '착수금', '중도금', '잔금']
+    const payPcts = [form.pay1, form.pay2, form.pay3, form.pay4]
+
+    const w = window.open('', '', 'width=900,height=700')
+    w.document.write(`<!DOCTYPE html><html><head><title>계약서</title>
+    <style>body{font-family:'Malgun Gothic',sans-serif;padding:40px;color:#111;line-height:2;max-width:800px;margin:0 auto;}
+    h1{text-align:center;font-size:28px;letter-spacing:8px;margin-bottom:32px;padding-bottom:16px;border-bottom:3px double #111;}
+    .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin-bottom:24px;font-size:14px;}
+    .info-grid .label{color:#555;font-weight:600;}
+    .article{margin-bottom:16px;}.article-title{font-weight:700;margin-bottom:4px;font-size:15px;}
+    .clause{padding-left:20px;margin-bottom:4px;font-size:14px;}
+    .stamp-area{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;}
+    .stamp-box{text-align:center;padding:20px;border:1px solid #ccc;border-radius:8px;}
+    .stamp-title{font-size:12px;color:#888;margin-bottom:16px;}.stamp-line{border-top:1px solid #999;padding-top:8px;font-size:13px;}
+    @page{margin:20mm;size:A4;}</style></head><body>
+    <h1>공 사 계 약 서</h1>
+    <div class="info-grid">
+      <div><span class="label">공사명:</span> ${form.workName || '-'}</div>
+      <div><span class="label">계약일:</span> ${form.date || '-'}</div>
+      <div><span class="label">현장:</span> ${form.workLocation || '-'}</div>
+      <div><span class="label">면적:</span> ${form.area || '-'}</div>
+      <div><span class="label">공사기간:</span> ${form.startDate || '-'} ~ ${form.endDate || '-'}</div>
+      <div><span class="label">계약금액:</span> ${grandTotal.toLocaleString()}원 (VAT ${form.vat ? '포함' : '별도'})</div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
+      <tr>${payLabels.map((l, i) => `<th style="border:1px solid #ccc;padding:8px;background:#f5f5f5;font-size:13px;">${l} (${payPcts[i]}%)</th>`).join('')}</tr>
+      <tr>${payPcts.map(p => `<td style="border:1px solid #ccc;padding:8px;text-align:center;font-weight:700;">${Math.round(grandTotal * p / 100).toLocaleString()}원</td>`).join('')}</tr>
+    </table>
+    ${articles.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(cl => `<div class="clause">${cl.text}</div>`).join('')}</div>`).join('')}
+    <div class="stamp-area">
+      <div class="stamp-box"><div class="stamp-title">도급인 (갑)</div><div class="stamp-line">${cl.name || '_______________'} (인)</div></div>
+      <div class="stamp-box"><div class="stamp-title">수급인 (을)</div><div class="stamp-line">${s.company || '_______________'} (인)</div></div>
+    </div>
+    <div style="margin-top:32px;text-align:center;font-size:12px;color:#888;border-top:1px solid #ddd;padding-top:16px;">${s.company || ''} | ${s.phone || ''}</div>
+    </body></html>`)
+    w.document.close()
+    setTimeout(() => w.print(), 300)
+  }
+
+  const printDetailed = () => {
+    const s = get('settings') || {}
+    const cl = clients.find(c => c.id === form.clientId) || {}
+    const w = window.open('', '', 'width=900,height=700')
+    let secHtml = ''
+    sections.forEach(sec => {
+      secHtml += `<tr style="background:#f0f0f0;"><td colspan="10" style="font-weight:700;padding:8px;border-top:2px solid #999;">${sec.workType} (${sec.area})</td></tr>`
+      sec.items.forEach(it => {
+        const qty = Number(it.qty || 0)
+        const exUnit = (Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0)
+        const conUnit = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
+        secHtml += `<tr><td>${it.name}</td><td>${it.spec || ''}</td><td style="text-align:center;">${it.unit}</td><td style="text-align:right;">${qty}</td>
+        <td style="text-align:right;">${(Number(it.exMat) || 0).toLocaleString()}</td><td style="text-align:right;">${(Number(it.exLab) || 0).toLocaleString()}</td>
+        <td style="text-align:right;">${exUnit.toLocaleString()}</td><td style="text-align:right;">${(qty * exUnit).toLocaleString()}</td>
+        <td style="text-align:right;">${conUnit.toLocaleString()}</td><td style="text-align:right;">${(qty * conUnit).toLocaleString()}</td></tr>`
+      })
+    })
+    w.document.write(`<!DOCTYPE html><html><head><title>상세 견적서</title>
+    <style>body{font-family:'Pretendard','Noto Sans KR',sans-serif;padding:15mm 10mm;color:#111;font-size:10pt;}
+    h1{text-align:center;font-size:20pt;font-weight:800;border-bottom:3px solid #111;padding-bottom:12px;margin-bottom:16px;}
+    table{width:100%;border-collapse:collapse;font-size:9pt;}th{background:#222;color:#fff;padding:6px 4px;font-size:8pt;text-align:center;}
+    td{border:1px solid #ddd;padding:4px;font-size:9pt;}
+    @page{margin:12mm;size:A4 landscape;}</style></head><body>
+    <h1>상 세 견 적 서</h1>
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px;font-size:10pt;">
+      <div>공사명: <strong>${form.workName || '-'}</strong> | 현장: ${form.workLocation || '-'}</div>
+      <div>${s.company || ''} | ${form.date || ''}</div>
+    </div>
+    <table><thead><tr><th>품명</th><th>규격</th><th>단위</th><th>수량</th><th>실행재료</th><th>실행노무</th><th>실행단가</th><th>실행금액</th><th>계약단가</th><th>계약금액</th></tr></thead>
+    <tbody>${secHtml}</tbody>
+    <tfoot><tr><td colspan="7" style="text-align:right;font-weight:700;border-top:2px solid #111;">합계</td>
+    <td style="text-align:right;font-weight:700;border-top:2px solid #111;">${exTotal.toLocaleString()}</td>
+    <td style="border-top:2px solid #111;"></td>
+    <td style="text-align:right;font-weight:700;border-top:2px solid #111;">${conTotal.toLocaleString()}</td></tr></tfoot></table>
+    <div style="margin-top:12px;font-size:9pt;color:#888;">마진: ${(conTotal - exTotal).toLocaleString()}원 (${exTotal > 0 ? Math.round((conTotal - exTotal) / exTotal * 100) : 0}%)</div>
+    </body></html>`)
+    w.document.close()
+    setTimeout(() => w.print(), 300)
+  }
+
   const printEstimate = () => {
     const s = get('settings') || {}
     const cl = clients.find(c => c.id === form.clientId) || {}
@@ -198,7 +298,9 @@ export default function Documents() {
       <div className="page-header">
         <h2>문서 작성</h2>
         <div className="btn-group">
-          <button className="btn btn-outline" onClick={printEstimate} style={{ background: '#1a73e8', color: '#fff', borderColor: '#1a73e8' }}>&#128424; 견적서 인쇄</button>
+          <button className="btn btn-outline" onClick={printEstimate} style={{ background: '#1a73e8', color: '#fff', borderColor: '#1a73e8' }}>&#128424; 견적서</button>
+          <button className="btn btn-outline" onClick={printDetailed}>&#128203; 상세견적</button>
+          <button className="btn btn-outline" onClick={printContract}>&#128220; 계약서</button>
           <button className="btn btn-outline" onClick={clearForm}>&#128260; 새 문서</button>
         </div>
       </div>
@@ -241,6 +343,9 @@ export default function Documents() {
           </div>
         </div>
       </div>
+
+      {/* Market Price Reference */}
+      <MarketPanel onApply={handleMarketApply} />
 
       {/* Step 2: Work Sections */}
       <div className="card">
