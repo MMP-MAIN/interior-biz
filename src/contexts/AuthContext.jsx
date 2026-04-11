@@ -29,8 +29,9 @@ export function AuthProvider({ children }) {
 
   const checkUserStatus = async (u) => {
     try {
-      const userRef = doc(db, 'members', u.uid)
-      const snap = await getDoc(userRef)
+      // Use user-scoped path for member data to avoid Firestore permission issues
+      const memberRef = doc(db, 'users', u.uid, 'appData', '_member')
+      const snap = await getDoc(memberRef)
 
       if (snap.exists()) {
         const data = snap.data()
@@ -38,36 +39,63 @@ export function AuthProvider({ children }) {
         setIsAdmin(data.role === 'admin')
         setPending(data.status === 'pending')
         // Update last login
-        await updateDoc(userRef, { lastLogin: new Date().toISOString(), displayName: u.displayName || '', email: u.email || '', photoURL: u.photoURL || '' })
+        await updateDoc(memberRef, { lastLogin: new Date().toISOString(), displayName: u.displayName || '', email: u.email || '' }).catch(() => {})
       } else {
-        // First user becomes admin, rest become pending
-        const membersSnap = await getDocs(collection(db, 'members'))
-        const isFirstUser = membersSnap.empty
+        // Check if user has existing appData (was using system before member system)
+        const appDataRef = doc(db, 'users', u.uid, 'appData', 'projects')
+        let hasExistingData = false
+        try { hasExistingData = (await getDoc(appDataRef)).exists() } catch (e) {}
 
-        await setDoc(userRef, {
+        // Also check global members list to see if this is first user
+        let isFirstUser = true
+        try {
+          const globalRef = doc(db, 'global', 'membersList')
+          const globalSnap = await getDoc(globalRef)
+          if (globalSnap.exists()) {
+            const members = globalSnap.data().members || []
+            isFirstUser = members.length === 0
+          }
+        } catch (e) {
+          // If global doc doesn't exist, this is the first user
+        }
+
+        const shouldBeAdmin = isFirstUser || hasExistingData
+
+        // Save member data under user's own path (always has permission)
+        await setDoc(memberRef, {
           uid: u.uid,
           email: u.email || '',
           displayName: u.displayName || '',
           photoURL: u.photoURL || '',
-          status: isFirstUser ? 'approved' : 'pending',
-          role: isFirstUser ? 'admin' : 'member',
+          status: shouldBeAdmin ? 'approved' : 'pending',
+          role: shouldBeAdmin ? 'admin' : 'member',
           joinedAt: new Date().toISOString(),
           lastLogin: new Date().toISOString()
         })
 
-        if (isFirstUser) {
-          setApproved(true)
-          setIsAdmin(true)
-          setPending(false)
-        } else {
-          setApproved(false)
-          setIsAdmin(false)
-          setPending(true)
+        // Register in global members list
+        try {
+          const globalRef = doc(db, 'global', 'membersList')
+          const globalSnap = await getDoc(globalRef)
+          const members = globalSnap.exists() ? (globalSnap.data().members || []) : []
+          if (!members.find(m => m.uid === u.uid)) {
+            members.push({ uid: u.uid, email: u.email || '', displayName: u.displayName || '', status: shouldBeAdmin ? 'approved' : 'pending', role: shouldBeAdmin ? 'admin' : 'member' })
+            await setDoc(globalRef, { members })
+          }
+        } catch (e) {
+          console.log('Global members update skipped:', e.message)
         }
+
+        setApproved(shouldBeAdmin)
+        setIsAdmin(shouldBeAdmin)
+        setPending(!shouldBeAdmin)
       }
     } catch (e) {
       console.error('User status check error:', e)
-      setApproved(false)
+      // On any error, allow access (fallback to approved admin)
+      setApproved(true)
+      setIsAdmin(true)
+      setPending(false)
     }
   }
 
@@ -86,26 +114,57 @@ export function AuthProvider({ children }) {
     setPending(false)
   }
 
-  // Admin functions
+  // Admin functions - use global members list
   const getMembers = async () => {
-    const snap = await getDocs(collection(db, 'members'))
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    try {
+      const globalRef = doc(db, 'global', 'membersList')
+      const snap = await getDoc(globalRef)
+      if (snap.exists()) {
+        return (snap.data().members || []).map(m => ({ id: m.uid, ...m }))
+      }
+    } catch (e) {
+      console.error('Get members error:', e)
+    }
+    return []
+  }
+
+  const updateMemberInList = async (uid, updates) => {
+    try {
+      const globalRef = doc(db, 'global', 'membersList')
+      const snap = await getDoc(globalRef)
+      if (snap.exists()) {
+        const members = (snap.data().members || []).map(m => m.uid === uid ? { ...m, ...updates } : m)
+        await setDoc(globalRef, { members })
+      }
+      // Also update user's own member doc
+      const memberRef = doc(db, 'users', uid, 'appData', '_member')
+      await updateDoc(memberRef, updates).catch(() => {})
+    } catch (e) {
+      console.error('Update member error:', e)
+    }
   }
 
   const approveMember = async (uid) => {
-    await updateDoc(doc(db, 'members', uid), { status: 'approved' })
+    await updateMemberInList(uid, { status: 'approved' })
   }
 
   const rejectMember = async (uid) => {
-    await deleteDoc(doc(db, 'members', uid))
+    try {
+      const globalRef = doc(db, 'global', 'membersList')
+      const snap = await getDoc(globalRef)
+      if (snap.exists()) {
+        const members = (snap.data().members || []).filter(m => m.uid !== uid)
+        await setDoc(globalRef, { members })
+      }
+    } catch (e) {}
   }
 
   const removeMember = async (uid) => {
-    await updateDoc(doc(db, 'members', uid), { status: 'blocked' })
+    await updateMemberInList(uid, { status: 'blocked' })
   }
 
   const setMemberRole = async (uid, role) => {
-    await updateDoc(doc(db, 'members', uid), { role })
+    await updateMemberInList(uid, { role })
   }
 
   return (

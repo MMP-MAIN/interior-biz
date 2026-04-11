@@ -37,7 +37,13 @@
       "Bash(vercel deploy:*)",
       "Bash(netlify deploy:*)",
       "Bash(vercel project:*)",
-      "Bash(vercel --scope mmp-mains-projects --prod -e VITE_FIREBASE_API_KEY=AIzaSyCOdoO9l4FQ9CiAWtTLkaV4jecjPycS8rE -e VITE_FIREBASE_AUTH_DOMAIN=weco-42564.firebaseapp.com -e VITE_FIREBASE_PROJECT_ID=weco-42564 -e VITE_FIREBASE_STORAGE_BUCKET=weco-42564.firebasestorage.app -e VITE_FIREBASE_MESSAGING_SENDER_ID=752718280880 -e VITE_FIREBASE_APP_ID=1:752718280880:web:883a21d9482c1c65c5e375)"
+      "Bash(vercel --scope mmp-mains-projects --prod -e VITE_FIREBASE_API_KEY=AIzaSyCOdoO9l4FQ9CiAWtTLkaV4jecjPycS8rE -e VITE_FIREBASE_AUTH_DOMAIN=weco-42564.firebaseapp.com -e VITE_FIREBASE_PROJECT_ID=weco-42564 -e VITE_FIREBASE_STORAGE_BUCKET=weco-42564.firebasestorage.app -e VITE_FIREBASE_MESSAGING_SENDER_ID=752718280880 -e VITE_FIREBASE_APP_ID=1:752718280880:web:883a21d9482c1c65c5e375)",
+      "Bash(chmod +x \"/Users/younghwanlee/Desktop/클로드 인테리어 사업/deploy.sh\")",
+      "Bash(netlify login:*)",
+      "Bash(netlify sites:create --name interior-biz-mgmt)",
+      "Bash(netlify unlink:*)",
+      "Bash(netlify link:*)",
+      "Bash(netlify init:*)"
     ]
   }
 }
