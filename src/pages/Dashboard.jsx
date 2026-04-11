@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
+import { useAuth } from '../contexts/AuthContext'
 
 export default function Dashboard() {
-  const { get, fmt } = useData()
+  const { get, fmt, modifiedInfo } = useData()
+  const { user } = useAuth()
   const navigate = useNavigate()
 
   const projects = get('projects')
@@ -155,14 +157,21 @@ export default function Dashboard() {
           <div className="card-body">
             {activities.length === 0 ? (
               <div style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 20 }}>활동 기록이 없습니다</div>
-            ) : activities.slice(0, 8).map((a, i) => (
-              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--gray-100)', fontSize: 13 }}>
-                <span>{a.text}</span>
-                <span style={{ color: 'var(--gray-400)', fontSize: 11, whiteSpace: 'nowrap', marginLeft: 8 }}>
-                  {a.date ? new Date(a.date).toLocaleDateString('ko-KR') : ''}
-                </span>
-              </div>
-            ))}
+            ) : activities.slice(0, 8).map((a, i) => {
+              // Parse [name] prefix
+              const match = (a.text || '').match(/^\[(.+?)\]\s*(.*)/)
+              const who = match ? match[1] : ''
+              const what = match ? match[2] : a.text
+              return (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gray-100)', fontSize: 13 }}>
+                  {who && <span style={{ background: '#111', color: '#fff', padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>{who}</span>}
+                  <span style={{ flex: 1 }}>{what}</span>
+                  <span style={{ color: 'var(--gray-400)', fontSize: 11, whiteSpace: 'nowrap' }}>
+                    {a.date ? new Date(a.date).toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         </div>
       </div>

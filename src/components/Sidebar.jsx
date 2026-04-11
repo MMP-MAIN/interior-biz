@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { useData } from '../contexts/DataContext'
 
 const NAV_ITEMS = [
   { label: '메인', items: [
@@ -24,7 +25,11 @@ const NAV_ITEMS = [
 
 export default function Sidebar({ open, onClose }) {
   const { user, logout, isAdmin } = useAuth()
+  const { modifiedInfo } = useData()
   const location = useLocation()
+
+  // Find most recent modification across all collections
+  const lastMod = Object.values(modifiedInfo || {}).sort((a, b) => (b.at || '').localeCompare(a.at || ''))[0]
 
   return (
     <aside className={`sidebar${open ? ' open' : ''}`}>
@@ -77,6 +82,12 @@ export default function Sidebar({ open, onClose }) {
         <div id="save-indicator" className="save-indicator" style={{ marginBottom: 8, justifyContent: 'center' }}>
           <div className="dot"></div> 실시간 클라우드 저장
         </div>
+        {lastMod && (
+          <div style={{ fontSize: 11, color: 'var(--gray-500)', textAlign: 'center', lineHeight: 1.4 }}>
+            마지막 수정: <strong style={{ color: 'var(--gray-300)' }}>{lastMod.by}</strong><br />
+            {lastMod.at ? new Date(lastMod.at).toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
+          </div>
+        )}
       </div>
     </aside>
   )
