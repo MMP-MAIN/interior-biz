@@ -359,16 +359,58 @@ export default function Documents() {
           <button className="btn btn-outline btn-sm" onClick={() => setSections([...sections, emptySection()])}>+ 공종 추가</button>
         </div>
         <div className="card-body">
-          <div className="section-summary">
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-              <div>실행가: <strong>{fmt(exTotal)}원</strong></div>
-              <div>소비자가: <strong>{fmt(conTotal)}원</strong></div>
-              <div>마진: <strong style={{ color: conTotal - exTotal >= 0 ? '#111' : '#c00' }}>{fmt(conTotal - exTotal)}원</strong> ({exTotal > 0 ? Math.round((conTotal - exTotal) / exTotal * 100) : 0}%)</div>
-              {form.vat && <div>부가세(10%): <strong>{fmt(Math.round(conTotal * 0.1))}원</strong></div>}
-              <div style={{ fontWeight: 700 }}>총액{form.vat ? '(VAT포함)' : '(VAT별도)'}: <strong style={{ fontSize: 16 }}>{fmt(form.vat ? conTotal + Math.round(conTotal * 0.1) : conTotal)}원</strong></div>
+          {/* 금액 요약 3칸 카드 */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
+            <div style={{ background: '#f5f5f5', border: '2px solid #111', borderRadius: 10, padding: 16 }}>
+              <div style={{ fontSize: 11, color: '#000', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>&#128196; 소비자가 (고객용)</div>
+              <div style={{ fontSize: 13 }}>공급가액: <strong>{fmt(conTotal)}</strong>원</div>
+              {form.vat && <div style={{ fontSize: 13 }}>부가세: <strong>{fmt(Math.round(conTotal * 0.1))}</strong>원</div>}
+              <div style={{ fontSize: 20, fontWeight: 700, color: '#000', marginTop: 4 }}>{fmt(form.vat ? conTotal + Math.round(conTotal * 0.1) : conTotal)}원 <span style={{ fontSize: 11, color: '#888', fontWeight: 400 }}>(VAT{form.vat ? '포함' : '별도'})</span></div>
             </div>
-            {extraTotal > 0 && <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #ddd' }}>추가견적: <strong>{fmt(extraTotal)}원</strong> | 합산: <strong>{fmt(conTotal + extraTotal)}원</strong></div>}
+            <div style={{ background: '#f5f5f5', border: '2px solid #555', borderRadius: 10, padding: 16 }}>
+              <div style={{ fontSize: 11, color: '#555', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>&#128176; 실행가 (내부 원가)</div>
+              <div style={{ fontSize: 13 }}>공급가액: <strong>{fmt(exTotal)}</strong>원</div>
+              {form.vat && <div style={{ fontSize: 13 }}>부가세: <strong>{fmt(Math.round(exTotal * 0.1))}</strong>원</div>}
+              <div style={{ fontSize: 20, fontWeight: 700, color: '#555', marginTop: 4 }}>{fmt(form.vat ? exTotal + Math.round(exTotal * 0.1) : exTotal)}원</div>
+            </div>
+            <div style={{ background: '#f5f5f5', border: '2px solid #888', borderRadius: 10, padding: 16 }}>
+              <div style={{ fontSize: 11, color: '#333', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>&#128200; 예상 마진</div>
+              <div style={{ fontSize: 13 }}>마진 금액: <strong>{fmt(conTotal - exTotal)}</strong>원</div>
+              <div style={{ fontSize: 13 }}>마진율: <strong>{exTotal > 0 ? Math.round((conTotal - exTotal) / exTotal * 100) : 0}</strong>%</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: conTotal - exTotal >= 0 ? '#333' : '#c00', marginTop: 4 }}>이익률 {conTotal > 0 ? Math.round((conTotal - exTotal) / conTotal * 100) : 0}%</div>
+            </div>
           </div>
+          {extraTotal > 0 && <div style={{ padding: '8px 16px', background: '#fffbf0', border: '1px solid #ffe58f', borderRadius: 8, marginBottom: 16, fontSize: 13 }}>추가견적: <strong>{fmt(extraTotal)}원</strong> | 합산: <strong>{fmt(conTotal + extraTotal)}원</strong></div>}
+
+          {/* 실행가 vs 견적가 비교 분석 */}
+          {(() => {
+            const exMat = sections.reduce((s, sec) => s + sec.items.reduce((ss, it) => ss + Number(it.qty || 0) * (Number(it.exMat) || 0), 0), 0)
+            const exLab = sections.reduce((s, sec) => s + sec.items.reduce((ss, it) => ss + Number(it.qty || 0) * (Number(it.exLab) || 0), 0), 0)
+            const exExp = sections.reduce((s, sec) => s + sec.items.reduce((ss, it) => ss + Number(it.qty || 0) * (Number(it.exExp) || 0), 0), 0)
+            const conMat = sections.reduce((s, sec) => s + sec.items.reduce((ss, it) => ss + Number(it.qty || 0) * (Number(it.conMat) || 0), 0), 0)
+            const conLab = sections.reduce((s, sec) => s + sec.items.reduce((ss, it) => ss + Number(it.qty || 0) * (Number(it.conLab) || 0), 0), 0)
+            const conExp = sections.reduce((s, sec) => s + sec.items.reduce((ss, it) => ss + Number(it.qty || 0) * (Number(it.conExp) || 0), 0), 0)
+            const rate = (ex, con) => ex > 0 ? Math.round((con - ex) / ex * 100) : 0
+            return (
+              <div style={{ border: '1px solid #ddd', borderRadius: 10, overflow: 'hidden', marginBottom: 16 }}>
+                <div style={{ padding: '10px 16px', background: '#fafafa', fontSize: 13, fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                  <span>실행가 vs 견적가 비교 분석</span>
+                  <span style={{ color: '#2563eb', fontSize: 14 }}>+{fmt(conTotal - exTotal)}원</span>
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead><tr style={{ background: '#333', color: '#fff' }}>
+                    <th style={{ padding: 8, textAlign: 'left' }}>구분</th><th style={{ padding: 8, textAlign: 'right' }}>실행가</th><th style={{ padding: 8, textAlign: 'right' }}>견적가</th><th style={{ padding: 8, textAlign: 'right' }}>차이(마진)</th><th style={{ padding: 8, textAlign: 'center' }}>마진율</th>
+                  </tr></thead>
+                  <tbody>
+                    <tr style={{ borderBottom: '1px solid #eee' }}><td style={{ padding: 8, fontWeight: 600 }}>재료비</td><td style={{ padding: 8, textAlign: 'right', color: '#555' }}>{fmt(exMat)}</td><td style={{ padding: 8, textAlign: 'right' }}>{fmt(conMat)}</td><td style={{ padding: 8, textAlign: 'right', fontWeight: 600 }}>{fmt(conMat - exMat)}</td><td style={{ padding: 8, textAlign: 'center' }}>{rate(exMat, conMat)}%</td></tr>
+                    <tr style={{ borderBottom: '1px solid #eee' }}><td style={{ padding: 8, fontWeight: 600 }}>노무비</td><td style={{ padding: 8, textAlign: 'right', color: '#555' }}>{fmt(exLab)}</td><td style={{ padding: 8, textAlign: 'right' }}>{fmt(conLab)}</td><td style={{ padding: 8, textAlign: 'right', fontWeight: 600 }}>{fmt(conLab - exLab)}</td><td style={{ padding: 8, textAlign: 'center' }}>{rate(exLab, conLab)}%</td></tr>
+                    <tr style={{ borderBottom: '1px solid #eee' }}><td style={{ padding: 8, fontWeight: 600 }}>경비</td><td style={{ padding: 8, textAlign: 'right', color: '#555' }}>{fmt(exExp)}</td><td style={{ padding: 8, textAlign: 'right' }}>{fmt(conExp)}</td><td style={{ padding: 8, textAlign: 'right', fontWeight: 600 }}>{fmt(conExp - exExp)}</td><td style={{ padding: 8, textAlign: 'center' }}>{rate(exExp, conExp)}%</td></tr>
+                    <tr style={{ background: '#f5f5f5', borderTop: '2px solid #333' }}><td style={{ padding: 10, fontWeight: 700, fontSize: 13 }}>합계</td><td style={{ padding: 10, textAlign: 'right', fontWeight: 700, color: '#555', fontSize: 13 }}>{fmt(exTotal)}</td><td style={{ padding: 10, textAlign: 'right', fontWeight: 700, fontSize: 13 }}>{fmt(conTotal)}</td><td style={{ padding: 10, textAlign: 'right', fontWeight: 700, fontSize: 13 }}>{fmt(conTotal - exTotal)}</td><td style={{ padding: 10, textAlign: 'center', fontWeight: 700, fontSize: 13 }}>{rate(exTotal, conTotal)}%</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            )
+          })()}
 
           {sections.map((sec, si) => (
             <div key={si} className="doc-section">
