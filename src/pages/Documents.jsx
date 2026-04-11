@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
-import { WORK_TYPES, AREAS, DEFAULT_ARTICLES } from '../constants/defaults'
+import { WORK_TYPES, AREAS } from '../constants/defaults'
+import { CONTRACT_ARTICLES } from '../constants/contract'
 import { PRESET_ITEMS } from '../constants/presets'
 import MarketPanel from '../components/MarketPanel'
 
@@ -20,8 +21,8 @@ export default function Documents() {
   const [form, setForm] = useState({ clientId: '', projectId: '', date: today(), workName: '', workLocation: '', area: '', startDate: '', endDate: '', validity: '견적일로부터 30일', pay1: 40, pay2: 30, pay3: 20, pay4: 10, pay1Date: '', pay2Date: '', pay3Date: '', pay4Date: '', vat: true, warranty: '준공일로부터 1년', warrantyPct: 3, special: '', note: '', paymentTerms: '' })
   const [sections, setSections] = useState([emptySection()])
   const [extraItems, setExtraItems] = useState([])
-  const [articles, setArticles] = useState(DEFAULT_ARTICLES.map(a => ({ ...a, clauses: a.clauses.map(c => ({ ...c })) })))
   const [showPreset, setShowPreset] = useState({})
+  const [showArticles, setShowArticles] = useState(false)
 
   const projects = get('projects')
   const clients = get('clients')
@@ -36,7 +37,6 @@ export default function Documents() {
         setForm({ clientId: d.clientId || '', projectId: d.projectId || '', date: d.date || today(), workName: d.workName || '', workLocation: d.workLocation || '', area: d.area || '', startDate: d.period?.startDate || d.startDate || '', endDate: d.period?.endDate || d.endDate || '', validity: d.validity || '견적일로부터 30일', pay1: d.pay1 || 40, pay2: d.pay2 || 30, pay3: d.pay3 || 20, pay4: d.pay4 || 10, pay1Date: d.pay1Date || '', pay2Date: d.pay2Date || '', pay3Date: d.pay3Date || '', pay4Date: d.pay4Date || '', vat: d.vat !== false, warranty: d.warranty || '준공일로부터 1년', warrantyPct: d.warrantyPct || 3, special: d.special || '', note: d.note || '', paymentTerms: d.paymentTerms || '' })
         if (d.sections?.length) setSections(d.sections.map(s => ({ ...s, items: s.items.map(it => ({ ...it })) })))
         if (d.extraItems?.length) setExtraItems(d.extraItems.map(it => ({ ...it })))
-        if (d.articles?.length) setArticles(d.articles.map(a => ({ ...a, clauses: a.clauses.map(c => ({ ...c })) })))
       }
     }
   }, [editId])
@@ -117,7 +117,7 @@ export default function Documents() {
       pay1Date: form.pay1Date, pay2Date: form.pay2Date, pay3Date: form.pay3Date, pay4Date: form.pay4Date,
       warranty: form.warranty, warrantyPct: Number(form.warrantyPct || 0),
       special: form.special, note: form.note,
-      sections, extraItems, articles,
+      sections, extraItems, articles: CONTRACT_ARTICLES,
       vat: form.vat, paymentTerms: form.paymentTerms
     }
 
@@ -139,7 +139,6 @@ export default function Documents() {
     setForm({ clientId: '', projectId: '', date: today(), workName: '', workLocation: '', area: '', startDate: '', endDate: '', validity: '견적일로부터 30일', pay1: 40, pay2: 30, pay3: 20, pay4: 10, pay1Date: '', pay2Date: '', pay3Date: '', pay4Date: '', vat: true, warranty: '준공일로부터 1년', warrantyPct: 3, special: '', note: '', paymentTerms: '' })
     setSections([emptySection()])
     setExtraItems([])
-    setArticles(DEFAULT_ARTICLES.map(a => ({ ...a, clauses: a.clauses.map(c => ({ ...c })) })))
     navigate('/documents', { replace: true })
   }
 
@@ -191,7 +190,7 @@ export default function Documents() {
       <tr>${payLabels.map((l, i) => `<th style="border:1px solid #ccc;padding:8px;background:#f5f5f5;font-size:13px;">${l} (${payPcts[i]}%)</th>`).join('')}</tr>
       <tr>${payPcts.map(p => `<td style="border:1px solid #ccc;padding:8px;text-align:center;font-weight:700;">${Math.round(grandTotal * p / 100).toLocaleString()}원</td>`).join('')}</tr>
     </table>
-    ${articles.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(cl => `<div class="clause">${cl.text}</div>`).join('')}</div>`).join('')}
+    ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(cl => `<div class="clause">${cl}</div>`).join('')}</div>`).join('')}
     <div class="stamp-area">
       <div class="stamp-box"><div class="stamp-title">도급인 (갑)</div><div class="stamp-line">${cl.name || '_______________'} (인)</div></div>
       <div class="stamp-box"><div class="stamp-title">수급인 (을)</div><div class="stamp-line">${s.company || '_______________'} (인)</div></div>
@@ -337,8 +336,8 @@ export default function Documents() {
             <div className="form-group"><label>작성일</label><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
           </div>
           <div className="form-row">
-            <div className="form-group"><label>공사명</label><input value={form.workName} onChange={e => setForm({ ...form, workName: e.target.value })} /></div>
-            <div className="form-group"><label>현장주소</label><input value={form.workLocation} onChange={e => setForm({ ...form, workLocation: e.target.value })} /></div>
+            <div className="form-group"><label>공사 명칭 *</label><input value={form.workName} onChange={e => setForm({ ...form, workName: e.target.value })} placeholder="예: ○○아파트 101동 1201호 인테리어 공사" /><div className="help-text">고객에게 보여지는 공사명입니다</div></div>
+            <div className="form-group"><label>공사 장소</label><input value={form.workLocation} onChange={e => setForm({ ...form, workLocation: e.target.value })} placeholder="예: 서울시 강남구 삼성동 ○○아파트 101동 1201호" /><div className="help-text">실제 공사가 진행될 주소</div></div>
           </div>
           <div className="form-row-4">
             <div className="form-group"><label>면적</label><input value={form.area} onChange={e => setForm({ ...form, area: e.target.value })} /></div>
@@ -355,7 +354,7 @@ export default function Documents() {
       {/* Step 2: Work Sections */}
       <div className="card">
         <div className="card-header">
-          <h3 className="step-title"><span className="step-badge">2</span> 공사 내역</h3>
+          <h3><span className="step-title"><span className="step-badge">2</span> 공종별 내역</span> <span style={{ fontSize: 12, color: 'var(--gray-400)', fontWeight: 400 }}>실행가만 입력하면 마진율로 소비자가 자동 계산!</span></h3>
           <button className="btn btn-outline btn-sm" onClick={() => setSections([...sections, emptySection()])}>+ 공종 추가</button>
         </div>
         <div className="card-body">
@@ -452,12 +451,13 @@ export default function Documents() {
                 </div>
               )}
 
-              <table>
+              <div style={{ overflowX: 'auto' }}>
+              <table style={{ minWidth: 900 }}>
                 <thead><tr>
-                  <th style={{ width: '15%' }}>품명</th><th style={{ width: '10%' }}>규격</th><th style={{ width: '5%' }}>단위</th><th style={{ width: '5%' }}>수량</th>
-                  <th style={{ width: '8%' }}>실행재료</th><th style={{ width: '8%' }}>실행노무</th><th style={{ width: '8%' }}>실행경비</th>
-                  <th style={{ width: '8%' }}>계약재료</th><th style={{ width: '8%' }}>계약노무</th><th style={{ width: '8%' }}>계약경비</th>
-                  <th style={{ width: '5%' }}></th>
+                  <th>품명</th><th>규격</th><th>단위</th><th>수량</th>
+                  <th>실행재료</th><th>실행노무</th><th>실행경비</th>
+                  <th>계약재료</th><th>계약노무</th><th>계약경비</th>
+                  <th></th>
                 </tr></thead>
                 <tbody>
                   {sec.items.map((it, ii) => (
@@ -479,6 +479,7 @@ export default function Documents() {
                   ))}
                 </tbody>
               </table>
+              </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
                 <button className="btn btn-outline btn-sm" onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: [...ns[si].items, emptyRow()] }; setSections(ns) }}>+ 항목 추가</button>
                 <div className="section-foot">
@@ -574,34 +575,33 @@ export default function Documents() {
         </div>
       </div>
 
-      {/* Step 4: Contract Articles */}
+      {/* Step 4: Contract Articles (고정 16조) */}
       <div className="card">
         <div className="card-header">
-          <h3 className="step-title"><span className="step-badge">4</span> 계약 조항</h3>
-          <button className="btn btn-outline btn-sm" onClick={() => setArticles([...articles, { num: articles.length + 1, title: '새 조항', auto: false, clauses: [{ num: 1, text: '' }] }])}>+ 조항 추가</button>
+          <h3 className="step-title"><span className="step-badge">4</span> 계약서 조항 (고정 {CONTRACT_ARTICLES.length}조)</h3>
+          <button className="btn btn-outline btn-sm" onClick={() => setShowArticles(!showArticles)}>{showArticles ? '조항 숨기기' : '조항 보기'}</button>
         </div>
-        <div className="card-body">
-          {articles.map((art, ai) => (
-            <div key={ai} className="article-card" style={{ marginBottom: 10 }}>
-              <div className="article-card-head">
-                <span className="art-num">제{art.num}조</span>
-                <input value={art.title} onChange={e => { const na = [...articles]; na[ai] = { ...na[ai], title: e.target.value }; setArticles(na) }} style={{ flex: 1, border: '1px solid var(--gray-200)', borderRadius: 8, padding: '6px 10px', fontSize: 14, fontWeight: 600 }} />
-                {art.auto && <span style={{ padding: '3px 10px', borderRadius: 12, fontSize: 10, fontWeight: 700, background: '#111', color: '#fff' }}>자동</span>}
-                {articles.length > 1 && <button onClick={() => setArticles(articles.filter((_, i) => i !== ai))} style={{ background: 'none', border: '1px solid var(--gray-200)', borderRadius: 8, width: 32, height: 32, cursor: 'pointer', color: 'var(--gray-400)' }}>&times;</button>}
-              </div>
-              <div className="article-card-body">
-                {art.clauses.map((cl, ci) => (
-                  <div key={ci} className="clause-item">
-                    <div style={{ minWidth: 24, height: 24, borderRadius: 6, background: 'var(--gray-200)', color: 'var(--gray-600)', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>{ci + 1}</div>
-                    <textarea value={cl.text} onChange={e => { const na = [...articles]; na[ai] = { ...na[ai], clauses: na[ai].clauses.map((c, j) => j === ci ? { ...c, text: e.target.value } : c) }; setArticles(na) }} />
-                    {art.clauses.length > 1 && <button onClick={() => { const na = [...articles]; na[ai] = { ...na[ai], clauses: na[ai].clauses.filter((_, j) => j !== ci) }; setArticles(na) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)', fontSize: 16 }}>&times;</button>}
+        <div style={{ padding: '14px 20px', background: '#f9f9f9', fontSize: 13, color: '#555', borderBottom: '1px solid var(--gray-200)' }}>
+          계약서에 포함되는 표준 {CONTRACT_ARTICLES.length}개 조항이 자동 적용됩니다. 공사개요, 금액, 납부조건, 하자보수, 특약사항은 위에서 입력한 정보로 자동 채워집니다.
+        </div>
+        {showArticles && (
+          <div style={{ padding: 20, maxHeight: 400, overflowY: 'auto' }}>
+            {CONTRACT_ARTICLES.map((art, i) => {
+              const autoLabel = { amount: '금액 자동계산', payment: '납부조건 자동생성', warranty: '하자보수 자동입력', special: '특약 자동입력' }
+              return (
+                <div key={i} style={{ marginBottom: 14, padding: '12px 16px', background: 'var(--gray-50)', border: '1px solid var(--gray-200)', borderRadius: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    <span style={{ fontWeight: 700, fontSize: 14, color: '#111' }}>제{i + 1}조 ({art.title})</span>
+                    {art.auto && <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 700, background: '#111', color: '#fff' }}>{autoLabel[art.auto] || '자동'}</span>}
                   </div>
-                ))}
-                <button className="add-clause-btn" onClick={() => { const na = [...articles]; na[ai] = { ...na[ai], clauses: [...na[ai].clauses, { num: na[ai].clauses.length + 1, text: '' }] }; setArticles(na) }}>+ 조항 추가</button>
-              </div>
-            </div>
-          ))}
-        </div>
+                  <div style={{ paddingLeft: 12, fontSize: 13, color: 'var(--gray-600)', lineHeight: 1.8 }}>
+                    {art.clauses.map((cl, j) => <div key={j}>{cl}</div>)}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* Save Button */}
