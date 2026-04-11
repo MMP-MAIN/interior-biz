@@ -15,6 +15,7 @@ export function DataProvider({ children }) {
   const { user } = useAuth()
   const [data, setData] = useState({})
   const [settings, setSettings] = useState({})
+  const [modifiedInfo, setModifiedInfo] = useState({})
   const unsubscribesRef = useRef([])
 
   // Setup realtime listeners when user logs in
@@ -32,7 +33,11 @@ export function DataProvider({ children }) {
       const docRef = doc(db, 'users', user.uid, 'appData', k)
       const unsub = onSnapshot(docRef, (snap) => {
         if (snap.exists()) {
-          setData(prev => ({ ...prev, [k]: snap.data().items || [] }))
+          const d = snap.data()
+          setData(prev => ({ ...prev, [k]: d.items || [] }))
+          if (d.lastModifiedBy) {
+            setModifiedInfo(prev => ({ ...prev, [k]: { by: d.lastModifiedBy, at: d.lastModifiedAt } }))
+          }
         } else {
           setData(prev => ({ ...prev, [k]: [] }))
         }
@@ -61,7 +66,11 @@ export function DataProvider({ children }) {
     setData(prev => ({ ...prev, [k]: v }))
     if (user) {
       const docRef = doc(db, 'users', user.uid, 'appData', k)
-      await setDoc(docRef, { items: v }).catch(e => console.error('Sync err:', e))
+      await setDoc(docRef, {
+        items: v,
+        lastModifiedBy: user.displayName || user.email || 'unknown',
+        lastModifiedAt: new Date().toISOString()
+      }).catch(e => console.error('Sync err:', e))
     }
   }, [user])
 
@@ -81,12 +90,13 @@ export function DataProvider({ children }) {
 
   const addActivity = useCallback((text) => {
     const activities = data.activities || []
-    const updated = [{ text, date: new Date().toISOString() }, ...activities].slice(0, 50)
+    const who = user?.displayName || user?.email || ''
+    const updated = [{ text: who ? `[${who}] ${text}` : text, date: new Date().toISOString() }, ...activities].slice(0, 50)
     set('activities', updated)
-  }, [data.activities, set])
+  }, [data.activities, set, user])
 
   return (
-    <DataContext.Provider value={{ data, get, set, uid, fmt, today, getSettings, saveSettings, addActivity }}>
+    <DataContext.Provider value={{ data, get, set, uid, fmt, today, getSettings, saveSettings, addActivity, modifiedInfo }}>
       {children}
     </DataContext.Provider>
   )
