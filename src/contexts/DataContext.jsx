@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
-import { doc, setDoc, onSnapshot, collection, getDoc } from 'firebase/firestore'
+import { doc, setDoc, onSnapshot } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from './AuthContext'
 
@@ -11,20 +11,27 @@ const COLLECTIONS = [
   'consultLogs', 'conceptBoards'
 ]
 
+// localStorage helpers for backup
+const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)) || [] } catch { return [] } }
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
+
 export function DataProvider({ children }) {
   const { user } = useAuth()
-  const [data, setData] = useState({})
-  const [settings, setSettings] = useState({})
+  const [data, setData] = useState(() => {
+    // Initialize from localStorage on first load
+    const initial = {}
+    COLLECTIONS.forEach(k => { initial[k] = lsGet(k) })
+    return initial
+  })
+  const [settings, setSettings] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('settings')) || {} } catch { return {} }
+  })
   const [modifiedInfo, setModifiedInfo] = useState({})
   const unsubscribesRef = useRef([])
 
   // Setup realtime listeners when user logs in
   useEffect(() => {
-    if (!user) {
-      setData({})
-      setSettings({})
-      return
-    }
+    if (!user) return
 
     const unsubs = []
 
@@ -34,13 +41,16 @@ export function DataProvider({ children }) {
       const unsub = onSnapshot(docRef, (snap) => {
         if (snap.exists()) {
           const d = snap.data()
-          setData(prev => ({ ...prev, [k]: d.items || [] }))
+          const items = d.items || []
+          setData(prev => ({ ...prev, [k]: items }))
+          lsSet(k, items) // Backup to localStorage
           if (d.lastModifiedBy) {
             setModifiedInfo(prev => ({ ...prev, [k]: { by: d.lastModifiedBy, at: d.lastModifiedAt } }))
           }
-        } else {
-          setData(prev => ({ ...prev, [k]: [] }))
         }
+        // Don't reset to empty if doc doesn't exist - keep localStorage data
+      }, (error) => {
+        console.error(`Firestore listener error for ${k}:`, error.message)
       })
       unsubs.push(unsub)
     })
@@ -49,8 +59,12 @@ export function DataProvider({ children }) {
     const settingsRef = doc(db, 'users', user.uid, 'appData', 'settings')
     const unsub = onSnapshot(settingsRef, (snap) => {
       if (snap.exists()) {
-        setSettings(snap.data().value || {})
+        const s = snap.data().value || {}
+        setSettings(s)
+        lsSet('settings', s)
       }
+    }, (error) => {
+      console.error('Firestore settings listener error:', error.message)
     })
     unsubs.push(unsub)
 
@@ -63,14 +77,23 @@ export function DataProvider({ children }) {
   }, [data])
 
   const set = useCallback(async (k, v) => {
+    // Always update state and localStorage immediately
     setData(prev => ({ ...prev, [k]: v }))
+    lsSet(k, v)
+
+    // Then sync to Firestore
     if (user) {
-      const docRef = doc(db, 'users', user.uid, 'appData', k)
-      await setDoc(docRef, {
-        items: v,
-        lastModifiedBy: user.displayName || user.email || 'unknown',
-        lastModifiedAt: new Date().toISOString()
-      }).catch(e => console.error('Sync err:', e))
+      try {
+        const docRef = doc(db, 'users', user.uid, 'appData', k)
+        await setDoc(docRef, {
+          items: v,
+          lastModifiedBy: user.displayName || user.email || 'unknown',
+          lastModifiedAt: new Date().toISOString()
+        })
+      } catch (e) {
+        console.error(`Firestore save error for ${k}:`, e.message)
+        // Data is still safe in localStorage
+      }
     }
   }, [user])
 
@@ -78,9 +101,14 @@ export function DataProvider({ children }) {
 
   const saveSettings = useCallback(async (s) => {
     setSettings(s)
+    lsSet('settings', s)
     if (user) {
-      const docRef = doc(db, 'users', user.uid, 'appData', 'settings')
-      await setDoc(docRef, { value: s }).catch(e => console.error('Sync err:', e))
+      try {
+        const docRef = doc(db, 'users', user.uid, 'appData', 'settings')
+        await setDoc(docRef, { value: s })
+      } catch (e) {
+        console.error('Firestore settings save error:', e.message)
+      }
     }
   }, [user])
 
