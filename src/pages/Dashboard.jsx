@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { useAuth } from '../contexts/AuthContext'
@@ -6,6 +7,8 @@ export default function Dashboard() {
   const { get, fmt, modifiedInfo } = useData()
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [showVat, setShowVat] = useState(false)
+  const vatCalc = (amount) => showVat ? amount + Math.round(amount * 0.1) : amount
 
   const projects = get('projects')
   const finances = get('finances')
@@ -84,14 +87,23 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* VAT 토글 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, padding: '8px 14px', background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: 8 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+          <input type="checkbox" checked={showVat} onChange={e => setShowVat(e.target.checked)} style={{ width: 18, height: 18, accentColor: '#111' }} />
+          부가세(VAT 10%) 포함 표시
+        </label>
+        <span style={{ fontSize: 11, color: '#999' }}>{showVat ? 'VAT 포함 금액' : 'VAT 별도 (공급가액)'}</span>
+      </div>
+
       <div className="stat-grid">
         <div className="stat-card blue">
           <div className="label">진행 중 프로젝트</div>
           <div className="value">{activeProjects.length}</div>
         </div>
         <div className="stat-card green">
-          <div className="label">이번달 수입</div>
-          <div className="value" style={{ fontSize: 20 }}>{fmt(monthIncome)}원</div>
+          <div className="label">이번달 수입 {showVat ? '(VAT포함)' : '(공급가액)'}</div>
+          <div className="value" style={{ fontSize: 20 }}>{fmt(vatCalc(monthIncome))}원</div>
         </div>
         <div className="stat-card orange">
           <div className="label">이번달 지출</div>

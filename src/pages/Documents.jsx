@@ -18,7 +18,7 @@ export default function Documents() {
   const { showToast } = useToast()
 
   const [docId, setDocId] = useState('')
-  const [form, setForm] = useState({ clientId: '', projectId: '', date: today(), workName: '', workLocation: '', area: '', startDate: '', endDate: '', validity: '견적일로부터 30일', pay1: 40, pay2: 30, pay3: 20, pay4: 10, pay1Date: '', pay2Date: '', pay3Date: '', pay4Date: '', vat: true, warranty: '준공일로부터 1년', warrantyPct: 3, special: '', note: '', paymentTerms: '' })
+  const [form, setForm] = useState({ clientId: '', projectId: '', date: today(), workName: '', workLocation: '', area: '', startDate: '', endDate: '', validity: '견적일로부터 30일', pay1: 40, pay2: 30, pay3: 20, pay4: 10, pay1Date: '', pay2Date: '', pay3Date: '', pay4Date: '', vat: false, warranty: '준공일로부터 1년', warrantyPct: 3, special: '', note: '', paymentTerms: '' })
   const [sections, setSections] = useState([emptySection()])
   const [extraItems, setExtraItems] = useState([])
   const [showPreset, setShowPreset] = useState({})
@@ -136,7 +136,7 @@ export default function Documents() {
 
   const clearForm = () => {
     setDocId('')
-    setForm({ clientId: '', projectId: '', date: today(), workName: '', workLocation: '', area: '', startDate: '', endDate: '', validity: '견적일로부터 30일', pay1: 40, pay2: 30, pay3: 20, pay4: 10, pay1Date: '', pay2Date: '', pay3Date: '', pay4Date: '', vat: true, warranty: '준공일로부터 1년', warrantyPct: 3, special: '', note: '', paymentTerms: '' })
+    setForm({ clientId: '', projectId: '', date: today(), workName: '', workLocation: '', area: '', startDate: '', endDate: '', validity: '견적일로부터 30일', pay1: 40, pay2: 30, pay3: 20, pay4: 10, pay1Date: '', pay2Date: '', pay3Date: '', pay4Date: '', vat: false, warranty: '준공일로부터 1년', warrantyPct: 3, special: '', note: '', paymentTerms: '' })
     setSections([emptySection()])
     setExtraItems([])
     navigate('/documents', { replace: true })
