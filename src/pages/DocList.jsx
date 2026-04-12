@@ -57,8 +57,33 @@ export default function DocList() {
       })
       w.document.write(`<!DOCTYPE html><html><head>${meta}<title>견적서</title><style>body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;padding:15mm 12mm;color:#111;font-size:11pt;max-width:210mm;margin:0 auto;}h1{text-align:center;font-size:22pt;font-weight:800;border-bottom:3px solid #111;padding-bottom:12px;}table{width:100%;border-collapse:collapse;font-size:9.5pt;}th{background:#f5f5f5;border:1px solid #ccc;padding:6px 8px;text-align:center;}td{border:1px solid #ddd;padding:5px 8px;}@page{margin:15mm;size:A4;}</style></head><body><h1>견 적 서</h1><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin:16px 0;font-size:10pt;"><div>공사명: <strong>${d.workName || '-'}</strong></div><div>작성일: ${d.date || '-'}</div><div>현장: ${d.workLocation || '-'}</div><div>고객: ${client.name || '-'}</div></div><div style="border:2px solid #111;border-radius:6px;padding:12px 20px;margin-bottom:20px;display:flex;justify-content:space-between;font-size:12pt;"><div>공급가액 (VAT별도)</div><div style="font-size:18pt;font-weight:800;">${conAmt.toLocaleString()}원</div></div><table><thead><tr><th>품명</th><th>규격</th><th>단위</th><th>수량</th><th>단가</th><th>금액</th></tr></thead><tbody>${secHtml}</tbody><tfoot><tr><td colspan="5" style="text-align:right;font-weight:700;">공급가액</td><td style="text-align:right;font-weight:700;">${conAmt.toLocaleString()}</td></tr><tr><td colspan="5" style="text-align:right;">부가세(10%)</td><td style="text-align:right;">${vatAmt.toLocaleString()}</td></tr><tr><td colspan="5" style="text-align:right;font-weight:800;font-size:11pt;">총합계(VAT포함)</td><td style="text-align:right;font-weight:800;font-size:11pt;">${(conAmt+vatAmt).toLocaleString()}</td></tr></tfoot></table><div style="margin-top:24px;text-align:right;font-size:10pt;">${s.company || ''}</div></body></html>`)
     } else if (type === 'contract') {
+      const payLabels = ['계약금','착수금','중도금','잔금']
+      const payPcts = [d.pay1||0, d.pay2||0, d.pay3||0, d.pay4||0]
+      const payDates = [d.pay1Date||'', d.pay2Date||'', d.pay3Date||'', d.pay4Date||'']
       const arts = CONTRACT_ARTICLES.map((a, i) => `<div style="margin-bottom:16px;"><div style="font-weight:700;font-size:15px;">제${i + 1}조 (${a.title})</div>${a.clauses.map(c => `<div style="padding-left:20px;margin:4px 0;">${c}</div>`).join('')}</div>`).join('')
-      w.document.write(`<!DOCTYPE html><html><head>${meta}<title>계약서</title><style>body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;padding:40px;color:#111;line-height:2;max-width:800px;margin:0 auto;}h1{text-align:center;font-size:28px;letter-spacing:8px;border-bottom:3px double #111;padding-bottom:16px;margin-bottom:24px;}@page{margin:20mm;size:A4;}</style></head><body><h1>공 사 계 약 서</h1><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin:24px 0;font-size:14px;"><div>공사명: <strong>${d.workName || '-'}</strong></div><div>계약일: ${d.date || '-'}</div><div>현장: ${d.workLocation || '-'}</div><div>계약금액: ${conAmt.toLocaleString()}원 (VAT별도)</div></div>${arts}<div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;"><div style="text-align:center;padding:20px;border:1px solid #ccc;border-radius:8px;"><div style="font-size:12px;color:#888;margin-bottom:16px;">도급인 (갑)</div><div style="border-top:1px solid #999;padding-top:8px;">${client.name || '_______________'} (인)</div></div><div style="text-align:center;padding:20px;border:1px solid #ccc;border-radius:8px;"><div style="font-size:12px;color:#888;margin-bottom:16px;">수급인 (을)</div><div style="border-top:1px solid #999;padding-top:8px;">${s.company || '_______________'} (인)</div></div></div></body></html>`)
+      w.document.write(`<!DOCTYPE html><html><head>${meta}<title>계약서</title><style>body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;padding:40px;color:#111;line-height:2;max-width:800px;margin:0 auto;}h1{text-align:center;font-size:28px;letter-spacing:8px;border-bottom:3px double #111;padding-bottom:16px;margin-bottom:24px;}@page{margin:20mm;size:A4;}</style></head><body>
+      <h1>공 사 계 약 서</h1>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin:24px 0;font-size:14px;">
+        <div>공사명: <strong>${d.workName || '-'}</strong></div><div>계약일: ${d.date || '-'}</div>
+        <div>현장: ${d.workLocation || '-'}</div><div>면적: ${d.area || '-'}</div>
+        <div>공사기간: ${d.startDate || d.period?.startDate || '-'} ~ ${d.endDate || d.period?.endDate || '-'}</div>
+        <div>계약금액: <strong>${conAmt.toLocaleString()}원</strong> (VAT별도)</div>
+      </div>
+      <div style="font-weight:700;font-size:15px;margin:24px 0 12px;">대금 납부 조건</div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
+        <tr>${payLabels.map((l,i) => `<th style="border:1px solid #ccc;padding:10px;background:#f5f5f5;font-size:13px;">${l} (${payPcts[i]}%)</th>`).join('')}</tr>
+        <tr>${payPcts.map(p => `<td style="border:1px solid #ccc;padding:10px;text-align:center;font-size:16px;font-weight:700;">${Math.round(conAmt * p / 100).toLocaleString()}원</td>`).join('')}</tr>
+        <tr>${payDates.map(dt => `<td style="border:1px solid #ccc;padding:6px;text-align:center;font-size:11px;color:#888;">${dt || '-'}</td>`).join('')}</tr>
+      </table>
+      ${arts}
+      ${d.warranty ? `<div style="margin:16px 0;padding:12px 16px;background:#f9f9f9;border-radius:8px;font-size:14px;"><strong>하자보수:</strong> ${d.warranty} | 하자보증금: ${d.warrantyPct || 0}%</div>` : ''}
+      ${d.special ? `<div style="margin:12px 0;padding:12px 16px;background:#fffbeb;border-radius:8px;font-size:14px;"><strong>특약사항:</strong><br>${d.special}</div>` : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;">
+        <div style="text-align:center;padding:20px;border:1px solid #ccc;border-radius:8px;"><div style="font-size:12px;color:#888;margin-bottom:16px;">도급인 (갑)</div><div style="border-top:1px solid #999;padding-top:8px;">${client.name || '_______________'} (인)</div></div>
+        <div style="text-align:center;padding:20px;border:1px solid #ccc;border-radius:8px;"><div style="font-size:12px;color:#888;margin-bottom:16px;">수급인 (을)</div><div style="border-top:1px solid #999;padding-top:8px;">${s.company || '_______________'} (인)</div></div>
+      </div>
+      <div style="margin-top:32px;text-align:center;font-size:12px;color:#888;border-top:1px solid #ddd;padding-top:16px;">${s.company || ''} | ${s.phone || ''}</div>
+      </body></html>`)
     } else if (type === 'detailed') {
       let secHtml = ''
       ;(d.sections || []).forEach(sec => {

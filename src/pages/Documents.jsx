@@ -186,11 +186,15 @@ export default function Documents() {
       <div><span class="label">공사기간:</span> ${form.startDate || '-'} ~ ${form.endDate || '-'}</div>
       <div><span class="label">계약금액:</span> ${grandTotal.toLocaleString()}원 (VAT 별도)</div>
     </div>
+    <div style="font-weight:700;font-size:15px;margin:24px 0 12px;">대금 납부 조건</div>
     <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
-      <tr>${payLabels.map((l, i) => `<th style="border:1px solid #ccc;padding:8px;background:#f5f5f5;font-size:13px;">${l} (${payPcts[i]}%)</th>`).join('')}</tr>
-      <tr>${payPcts.map(p => `<td style="border:1px solid #ccc;padding:8px;text-align:center;font-weight:700;">${Math.round(grandTotal * p / 100).toLocaleString()}원</td>`).join('')}</tr>
+      <tr>${payLabels.map((l, i) => `<th style="border:1px solid #ccc;padding:10px;background:#f5f5f5;font-size:13px;">${l} (${payPcts[i]}%)</th>`).join('')}</tr>
+      <tr>${payPcts.map(p => `<td style="border:1px solid #ccc;padding:10px;text-align:center;font-size:16px;font-weight:700;">${Math.round(grandTotal * p / 100).toLocaleString()}원</td>`).join('')}</tr>
+      <tr>${[form.pay1Date, form.pay2Date, form.pay3Date, form.pay4Date].map(dt => `<td style="border:1px solid #ccc;padding:6px;text-align:center;font-size:11px;color:#888;">${dt || '-'}</td>`).join('')}</tr>
     </table>
     ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(c => `<div class="clause">${typeof c === 'string' ? c : (c.text || c)}</div>`).join('')}</div>`).join('')}
+    ${form.warranty ? `<div style="margin:16px 0;padding:12px 16px;background:#f9f9f9;border-radius:8px;font-size:14px;line-height:1.6;"><strong>하자보수:</strong> ${form.warranty} | 하자보증금: ${form.warrantyPct || 0}%</div>` : ''}
+    ${form.special ? `<div style="margin:12px 0;padding:12px 16px;background:#fffbeb;border-radius:8px;font-size:14px;line-height:1.6;"><strong>특약사항:</strong><br>${form.special.replace(/\n/g, '<br>')}</div>` : ''}
     <div class="stamp-area">
       <div class="stamp-box"><div class="stamp-title">도급인 (갑)</div><div class="stamp-line">${client.name || '_______________'} (인)</div></div>
       <div class="stamp-box"><div class="stamp-title">수급인 (을)</div><div class="stamp-line">${settings.company || '_______________'} (인)</div></div>
