@@ -71,25 +71,21 @@ export default function DocList() {
         <div className="card-body" style={{ overflowX: 'auto' }}>
           <table>
             <thead>
-              <tr><th>문서번호</th><th>공사명</th><th>고객</th><th>소비자가</th><th>마진</th><th>계약금</th><th>착수금</th><th>중도금</th><th>잔금</th><th>작성일</th><th>문서출력</th><th>관리</th></tr>
+              <tr><th>문서번호</th><th>공사명</th><th>고객</th><th>소비자가</th><th>실행가</th><th>마진</th><th>작성일</th><th>문서출력</th><th>관리</th></tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={12} style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 40 }}>작성된 문서가 없습니다.</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 40 }}>작성된 문서가 없습니다.</td></tr>
               ) : filtered.map(d => {
                 const margin = (d.conTotal || 0) - (d.exTotal || 0)
-                const ct = d.conTotal || 0
                 return (
                   <tr key={d.id}>
                     <td><strong>{d.number}</strong></td>
                     <td>{d.workName || '-'}</td>
                     <td>{getClient(d.clientId).name || '-'}</td>
-                    <td style={{ textAlign: 'right' }}>{fmt(ct)}원</td>
+                    <td style={{ textAlign: 'right' }}>{fmt(d.conTotal)}원</td>
+                    <td style={{ textAlign: 'right' }}>{fmt(d.exTotal)}원</td>
                     <td style={{ textAlign: 'right' }}><span className={`margin-box ${margin >= 0 ? 'positive' : 'negative'}`}>{fmt(margin)}원</span></td>
-                    <td style={{ textAlign: 'right', fontSize: 12 }}>{d.pay1 || 0}%<br/><strong>{fmt(Math.round(ct * (d.pay1 || 0) / 100))}</strong></td>
-                    <td style={{ textAlign: 'right', fontSize: 12 }}>{d.pay2 || 0}%<br/><strong>{fmt(Math.round(ct * (d.pay2 || 0) / 100))}</strong></td>
-                    <td style={{ textAlign: 'right', fontSize: 12 }}>{d.pay3 || 0}%<br/><strong>{fmt(Math.round(ct * (d.pay3 || 0) / 100))}</strong></td>
-                    <td style={{ textAlign: 'right', fontSize: 12 }}>{d.pay4 || 0}%<br/><strong>{fmt(Math.round(ct * (d.pay4 || 0) / 100))}</strong></td>
                     <td>{d.date || '-'}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <button className="btn btn-outline btn-sm" style={{ fontSize: 11, padding: '4px 8px' }} onClick={() => openPrint(d.id, 'estimate')}>견적서</button>
