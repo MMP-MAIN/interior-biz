@@ -13,16 +13,13 @@ export function AuthProvider({ children }) {
   const [pending, setPending] = useState(false)
 
   useEffect(() => {
-    const forceTimeout = setTimeout(() => setLoading(false), 3000)
+    const forceTimeout = setTimeout(() => setLoading(false), 5000)
 
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
       clearTimeout(forceTimeout)
       setUser(u)
       if (u) {
-        const timeout = new Promise((resolve) => setTimeout(() => {
-          setApproved(true); setIsAdmin(true); setPending(false); resolve()
-        }, 3000))
-        await Promise.race([checkUserStatus(u), timeout])
+        await checkUserStatus(u)
       } else {
         setApproved(false); setIsAdmin(false); setPending(false)
       }
@@ -70,7 +67,8 @@ export function AuthProvider({ children }) {
       }
     } catch (e) {
       console.error('User status check error:', e)
-      setApproved(true); setIsAdmin(true); setPending(false)
+      // 에러 시 접근 차단 (미승인 상태 유지)
+      setApproved(false); setIsAdmin(false); setPending(true)
     }
   }
 

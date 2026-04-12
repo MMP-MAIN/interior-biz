@@ -6,9 +6,15 @@
         ".write": "$uid === auth.uid"
       }
     },
+    "shared": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('status').val() === 'approved'",
+      ".write": "auth != null && root.child('members').child(auth.uid).child('status').val() === 'approved'"
+    },
     "members": {
       ".read": "auth != null",
-      ".write": "auth != null"
+      "$uid": {
+        ".write": "auth != null && ($uid === auth.uid || root.child('members').child(auth.uid).child('role').val() === 'admin')"
+      }
     }
   }
 }
