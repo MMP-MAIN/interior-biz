@@ -14,6 +14,8 @@ export default function Expenses() {
   const clients = get('clients')
 
   const [selectedDocId, setSelectedDocId] = useState(docId || '')
+  const [showVat, setShowVat] = useState(false)
+  const v = (amount) => showVat ? amount + Math.round(amount * 0.1) : amount
   const doc = documents.find(d => d.id === selectedDocId)
 
   // Payment status helpers
@@ -101,11 +103,20 @@ export default function Expenses() {
         </select>
       </div>
 
+      {/* VAT 토글 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, padding: '8px 14px', background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: 8 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+          <input type="checkbox" checked={showVat} onChange={e => setShowVat(e.target.checked)} style={{ width: 18, height: 18, accentColor: '#111' }} />
+          부가세(VAT 10%) 포함 표시
+        </label>
+        <span style={{ fontSize: 11, color: '#999' }}>{showVat ? 'VAT 포함 금액' : 'VAT 별도 (공급가액)'}</span>
+      </div>
+
       <div className="expense-summary-grid">
-        <div className="expense-summary-card"><div className="es-label">계약금액</div><div className="es-value">{fmt(ct)}원</div></div>
-        <div className="expense-summary-card"><div className="es-label">입금확인</div><div className="es-value">{fmt(totalIncome)}원</div><div className="es-sub">미수금 {fmt(ct - totalIncome)}원</div></div>
-        <div className="expense-summary-card"><div className="es-label">결제완료</div><div className="es-value">{fmt(totalExpense)}원</div><div className="es-sub">미결제 {fmt(budget - totalExpense)}원</div></div>
-        <div className={`expense-summary-card${totalIncome - totalExpense < 0 ? ' over' : ''}`}><div className="es-label">순이익</div><div className="es-value">{fmt(totalIncome - totalExpense)}원</div></div>
+        <div className="expense-summary-card"><div className="es-label">계약금액 {showVat ? '(VAT포함)' : '(공급가액)'}</div><div className="es-value">{fmt(v(ct))}원</div></div>
+        <div className="expense-summary-card"><div className="es-label">입금확인</div><div className="es-value">{fmt(v(totalIncome))}원</div><div className="es-sub">미수금 {fmt(v(ct - totalIncome))}원</div></div>
+        <div className="expense-summary-card"><div className="es-label">결제완료</div><div className="es-value">{fmt(v(totalExpense))}원</div><div className="es-sub">미결제 {fmt(v(budget - totalExpense))}원</div></div>
+        <div className={`expense-summary-card${totalIncome - totalExpense < 0 ? ' over' : ''}`}><div className="es-label">순이익</div><div className="es-value">{fmt(v(totalIncome - totalExpense))}원</div></div>
       </div>
 
       {/* Income tracking */}
@@ -151,7 +162,7 @@ export default function Expenses() {
                     return (
                       <tr key={ii}>
                         <td>{it.name || '-'}</td>
-                        <td style={{ textAlign: 'right' }}>{fmt(exAmt)}원</td>
+                        <td style={{ textAlign: 'right' }}>{fmt(v(exAmt))}원</td>
                         <td><input type="date" value={is.date || ''} onChange={e => updateItemStatus(key, 'date', e.target.value)} style={{ padding: '6px 8px', border: '1px solid var(--gray-200)', borderRadius: 6 }} /></td>
                         <td><input type="checkbox" checked={!!is.confirmed} onChange={e => updateItemStatus(key, 'confirmed', e.target.checked)} style={{ width: 20, height: 20, accentColor: '#111' }} /></td>
                       </tr>
