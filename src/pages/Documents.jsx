@@ -14,7 +14,7 @@ export default function Documents() {
   const { id: editId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
-  const { get, set, uid, fmt, today, addActivity } = useData()
+  const { get, set, uid, fmt, today, addActivity, getSettings } = useData()
   const { showToast } = useToast()
 
   const [docId, setDocId] = useState('')
