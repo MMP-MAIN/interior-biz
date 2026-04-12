@@ -158,16 +158,16 @@ export default function Documents() {
   }
 
   const printContract = () => {
-    const s = get('settings') || {}
-    const cl = clients.find(c => c.id === form.clientId) || {}
-    const vatAmt = form.vat ? Math.round(conTotal * 0.1) : 0
-    const grandTotal = conTotal + vatAmt
+    const settings = getSettings() || {}
+    const client = clients.find(c => c.id === form.clientId) || {}
+    const grandTotal = conTotal
     const payLabels = ['계약금', '착수금', '중도금', '잔금']
     const payPcts = [form.pay1, form.pay2, form.pay3, form.pay4]
 
     const w = window.open('', '', 'width=900,height=700')
     w.document.write(`<!DOCTYPE html><html><head><title>계약서</title>
-    <style>body{font-family:'Malgun Gothic',sans-serif;padding:40px;color:#111;line-height:2;max-width:800px;margin:0 auto;}
+    <meta charset="UTF-8">
+    <style>body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;padding:40px;color:#111;line-height:2;max-width:800px;margin:0 auto;}
     h1{text-align:center;font-size:28px;letter-spacing:8px;margin-bottom:32px;padding-bottom:16px;border-bottom:3px double #111;}
     .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin-bottom:24px;font-size:14px;}
     .info-grid .label{color:#555;font-weight:600;}
@@ -184,26 +184,26 @@ export default function Documents() {
       <div><span class="label">현장:</span> ${form.workLocation || '-'}</div>
       <div><span class="label">면적:</span> ${form.area || '-'}</div>
       <div><span class="label">공사기간:</span> ${form.startDate || '-'} ~ ${form.endDate || '-'}</div>
-      <div><span class="label">계약금액:</span> ${grandTotal.toLocaleString()}원 (VAT ${form.vat ? '포함' : '별도'})</div>
+      <div><span class="label">계약금액:</span> ${grandTotal.toLocaleString()}원 (VAT 별도)</div>
     </div>
     <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
       <tr>${payLabels.map((l, i) => `<th style="border:1px solid #ccc;padding:8px;background:#f5f5f5;font-size:13px;">${l} (${payPcts[i]}%)</th>`).join('')}</tr>
       <tr>${payPcts.map(p => `<td style="border:1px solid #ccc;padding:8px;text-align:center;font-weight:700;">${Math.round(grandTotal * p / 100).toLocaleString()}원</td>`).join('')}</tr>
     </table>
-    ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(cl => `<div class="clause">${cl}</div>`).join('')}</div>`).join('')}
+    ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(c => `<div class="clause">${c}</div>`).join('')}</div>`).join('')}
     <div class="stamp-area">
-      <div class="stamp-box"><div class="stamp-title">도급인 (갑)</div><div class="stamp-line">${cl.name || '_______________'} (인)</div></div>
-      <div class="stamp-box"><div class="stamp-title">수급인 (을)</div><div class="stamp-line">${s.company || '_______________'} (인)</div></div>
+      <div class="stamp-box"><div class="stamp-title">도급인 (갑)</div><div class="stamp-line">${client.name || '_______________'} (인)</div></div>
+      <div class="stamp-box"><div class="stamp-title">수급인 (을)</div><div class="stamp-line">${settings.company || '_______________'} (인)</div></div>
     </div>
-    <div style="margin-top:32px;text-align:center;font-size:12px;color:#888;border-top:1px solid #ddd;padding-top:16px;">${s.company || ''} | ${s.phone || ''}</div>
+    <div style="margin-top:32px;text-align:center;font-size:12px;color:#888;border-top:1px solid #ddd;padding-top:16px;">${settings.company || ''} | ${settings.phone || ''}</div>
     </body></html>`)
     w.document.close()
     setTimeout(() => w.print(), 300)
   }
 
   const printDetailed = () => {
-    const s = get('settings') || {}
-    const cl = clients.find(c => c.id === form.clientId) || {}
+    const settings = getSettings() || {}
+    const client = clients.find(c => c.id === form.clientId) || {}
     const w = window.open('', '', 'width=900,height=700')
     let secHtml = ''
     sections.forEach(sec => {
@@ -227,7 +227,7 @@ export default function Documents() {
     <h1>상 세 견 적 서</h1>
     <div style="display:flex;justify-content:space-between;margin-bottom:12px;font-size:10pt;">
       <div>공사명: <strong>${form.workName || '-'}</strong> | 현장: ${form.workLocation || '-'}</div>
-      <div>${s.company || ''} | ${form.date || ''}</div>
+      <div>${settings.company || ''} | ${form.date || ''}</div>
     </div>
     <table><thead><tr><th>품명</th><th>규격</th><th>단위</th><th>수량</th><th>실행재료</th><th>실행노무</th><th>실행단가</th><th>실행금액</th><th>계약단가</th><th>계약금액</th></tr></thead>
     <tbody>${secHtml}</tbody>
@@ -242,10 +242,9 @@ export default function Documents() {
   }
 
   const printEstimate = () => {
-    const s = get('settings') || {}
-    const cl = clients.find(c => c.id === form.clientId) || {}
-    const vatAmt = form.vat ? Math.round(conTotal * 0.1) : 0
-    const grandTotal = conTotal + vatAmt
+    const settings = getSettings() || {}
+    const client = clients.find(c => c.id === form.clientId) || {}
+    const grandTotal = conTotal
 
     const w = window.open('', '', 'width=900,height=700')
     let secHtml = ''
@@ -275,9 +274,9 @@ export default function Documents() {
       <div><span class="label">현장: </span>${form.workLocation || '-'}</div>
       <div><span class="label">면적: </span>${form.area || '-'}</div>
       <div><span class="label">공사기간: </span>${form.startDate || '-'} ~ ${form.endDate || '-'}</div>
-      <div><span class="label">고객: </span>${cl.name || '-'} ${cl.phone || ''}</div>
+      <div><span class="label">고객: </span>${client.name || '-'} ${client.phone || ''}</div>
     </div>
-    <div class="total-box"><div>합계금액 (부가세 ${form.vat ? '포함' : '별도'})</div><div class="amount">${grandTotal.toLocaleString()}원</div></div>
+    <div class="total-box"><div>합계금액 (VAT 별도)</div><div class="amount">${grandTotal.toLocaleString()}원</div></div>
     <div class="pay-grid">
       <div class="pay-card"><div class="plabel">계약금 (${form.pay1}%)</div><div class="pvalue">${Math.round(conTotal * form.pay1 / 100).toLocaleString()}원</div></div>
       <div class="pay-card"><div class="plabel">착수금 (${form.pay2}%)</div><div class="pvalue">${Math.round(conTotal * form.pay2 / 100).toLocaleString()}원</div></div>
@@ -287,10 +286,11 @@ export default function Documents() {
     <table><thead><tr><th>품명</th><th>규격</th><th>단위</th><th>수량</th><th>단가</th><th>금액</th><th>비고</th></tr></thead>
     <tbody>${secHtml}</tbody>
     <tfoot><tr><td colspan="5" style="text-align:right;font-weight:700;border-top:2px solid #111;">공사비 소계</td><td class="num" style="font-weight:700;border-top:2px solid #111;">${conTotal.toLocaleString()}</td><td style="border-top:2px solid #111;"></td></tr>
-    ${form.vat ? `<tr><td colspan="5" style="text-align:right;">부가세 (10%)</td><td class="num">${vatAmt.toLocaleString()}</td><td></td></tr>` : ''}
-    <tr><td colspan="5" style="text-align:right;font-weight:800;font-size:11pt;">총 합계</td><td class="num" style="font-weight:800;font-size:11pt;">${grandTotal.toLocaleString()}</td><td></td></tr>
+    <tr><td colspan="5" style="text-align:right;font-weight:800;font-size:11pt;">공급가액 합계</td><td class="num" style="font-weight:800;font-size:11pt;">${grandTotal.toLocaleString()}</td><td></td></tr>
+    <tr><td colspan="5" style="text-align:right;font-size:10pt;">부가세 (10%)</td><td class="num" style="font-size:10pt;">${Math.round(grandTotal * 0.1).toLocaleString()}</td><td></td></tr>
+    <tr><td colspan="5" style="text-align:right;font-weight:800;font-size:11pt;">총 합계 (VAT포함)</td><td class="num" style="font-weight:800;font-size:11pt;">${(grandTotal + Math.round(grandTotal * 0.1)).toLocaleString()}</td><td></td></tr>
     </tfoot></table>
-    <div class="footer"><div><div style="font-size:9pt;color:#555;">위와 같이 견적합니다.</div></div><div class="stamp"><div class="company">${s.company || '회사명'}</div><div style="font-size:9pt;color:#555;">${s.phone || ''} | ${s.email || ''}</div></div></div>
+    <div class="footer"><div><div style="font-size:9pt;color:#555;">위와 같이 견적합니다.</div></div><div class="stamp"><div class="company">${settings.company || '회사명'}</div><div style="font-size:9pt;color:#555;">${settings.phone || ''} | ${settings.email || ''}</div></div></div>
     </body></html>`)
     w.document.close()
     setTimeout(() => w.print(), 300)

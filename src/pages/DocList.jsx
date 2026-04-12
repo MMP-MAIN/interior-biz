@@ -4,7 +4,7 @@ import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
 
 export default function DocList() {
-  const { get, set, fmt } = useData()
+  const { get, set, fmt, getSettings } = useData()
   const { showToast } = useToast()
   const navigate = useNavigate()
   const [filterYear, setFilterYear] = useState('')
@@ -38,7 +38,7 @@ export default function DocList() {
   const openPrint = (docId, type) => {
     const d = documents.find(x => x.id === docId)
     if (!d) return
-    const s = get('settings') || {}
+    const s = getSettings() || {}
     const cl = getClient(d.clientId)
     const w = window.open('', '', 'width=900,height=700')
     const vatAmt = d.vat !== false ? Math.round((d.conTotal || 0) * 0.1) : 0
