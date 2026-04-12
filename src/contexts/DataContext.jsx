@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
-import { ref, set as rtdbSet, onValue } from 'firebase/database'
+import { ref, set as rtdbSet, get as rtdbGet, onValue } from 'firebase/database'
 import { rtdb } from '../firebase'
 import { useAuth } from './AuthContext'
 
@@ -11,7 +11,6 @@ const COLLECTIONS = [
   'consultLogs', 'conceptBoards'
 ]
 
-// Shared data path - all team members see the same data
 const SHARED_PATH = 'shared'
 
 const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)) || [] } catch { return [] } }
@@ -28,10 +27,73 @@ export function DataProvider({ children }) {
     try { return JSON.parse(localStorage.getItem('settings')) || {} } catch { return {} }
   })
   const [modifiedInfo, setModifiedInfo] = useState({})
+  const migrated = useRef(false)
 
-  // Setup realtime listeners - shared path for all users
+  // Auto-migrate: if shared/ is empty but localStorage has data, upload it
+  const autoMigrate = useCallback(async () => {
+    if (migrated.current || !user) return
+    migrated.current = true
+
+    try {
+      // Check if shared path has any data
+      const snap = await rtdbGet(ref(rtdb, `${SHARED_PATH}/projects`))
+      if (snap.exists()) return // Already has data, no migration needed
+
+      // Check localStorage for data
+      const localProjects = lsGet('projects')
+      if (localProjects.length === 0) {
+        // Also check old user-specific path
+        const oldSnap = await rtdbGet(ref(rtdb, `users/${user.uid}/projects`))
+        if (!oldSnap.exists()) return // No data anywhere
+
+        // Migrate from old user path
+        for (const k of COLLECTIONS) {
+          const oldRef = await rtdbGet(ref(rtdb, `users/${user.uid}/${k}`))
+          if (oldRef.exists()) {
+            const val = oldRef.val()
+            await rtdbSet(ref(rtdb, `${SHARED_PATH}/${k}`), val)
+            const items = val.items || []
+            lsSet(k, items)
+            setData(prev => ({ ...prev, [k]: items }))
+          }
+        }
+        // Migrate settings
+        const oldSettings = await rtdbGet(ref(rtdb, `users/${user.uid}/settings`))
+        if (oldSettings.exists()) {
+          await rtdbSet(ref(rtdb, `${SHARED_PATH}/settings`), oldSettings.val())
+        }
+        console.log('Auto-migrated data from user path to shared path')
+        return
+      }
+
+      // Upload localStorage data to shared path
+      for (const k of COLLECTIONS) {
+        const localData = lsGet(k)
+        if (localData.length > 0) {
+          await rtdbSet(ref(rtdb, `${SHARED_PATH}/${k}`), {
+            items: localData,
+            lastModifiedBy: user.displayName || user.email || 'auto-migrate',
+            lastModifiedAt: new Date().toISOString()
+          })
+        }
+      }
+      // Upload settings
+      const localSettings = lsGet('settings')
+      if (localSettings && Object.keys(localSettings).length > 0) {
+        await rtdbSet(ref(rtdb, `${SHARED_PATH}/settings`), { value: localSettings })
+      }
+      console.log('Auto-migrated localStorage data to shared path')
+    } catch (e) {
+      console.error('Auto-migrate error:', e.message)
+    }
+  }, [user])
+
+  // Setup realtime listeners
   useEffect(() => {
     if (!user) return
+
+    // Auto-migrate on first login
+    autoMigrate()
 
     const unsubs = []
 
@@ -66,7 +128,7 @@ export function DataProvider({ children }) {
     unsubs.push(() => unsub())
 
     return () => unsubs.forEach(u => u())
-  }, [user])
+  }, [user, autoMigrate])
 
   const get = useCallback((k) => {
     return data[k] || []
