@@ -190,7 +190,7 @@ export default function Documents() {
       <tr>${payLabels.map((l, i) => `<th style="border:1px solid #ccc;padding:8px;background:#f5f5f5;font-size:13px;">${l} (${payPcts[i]}%)</th>`).join('')}</tr>
       <tr>${payPcts.map(p => `<td style="border:1px solid #ccc;padding:8px;text-align:center;font-weight:700;">${Math.round(grandTotal * p / 100).toLocaleString()}원</td>`).join('')}</tr>
     </table>
-    ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(c => `<div class="clause">${c}</div>`).join('')}</div>`).join('')}
+    ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(c => `<div class="clause">${typeof c === 'string' ? c : (c.text || c)}</div>`).join('')}</div>`).join('')}
     <div class="stamp-area">
       <div class="stamp-box"><div class="stamp-title">도급인 (갑)</div><div class="stamp-line">${client.name || '_______________'} (인)</div></div>
       <div class="stamp-box"><div class="stamp-title">수급인 (을)</div><div class="stamp-line">${settings.company || '_______________'} (인)</div></div>
