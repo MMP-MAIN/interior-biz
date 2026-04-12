@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "/Users/younghwanlee/local/node/bin/node",
+      "runtimeArgs": ["./node_modules/.bin/vite"],
+      "port": 3001,
+      "autoPort": true
+    }
+  ]
+}
