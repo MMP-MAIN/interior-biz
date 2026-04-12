@@ -11,7 +11,9 @@ const COLLECTIONS = [
   'consultLogs', 'conceptBoards'
 ]
 
-// localStorage helpers for backup
+// Shared data path - all team members see the same data
+const SHARED_PATH = 'shared'
+
 const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)) || [] } catch { return [] } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 
@@ -26,18 +28,15 @@ export function DataProvider({ children }) {
     try { return JSON.parse(localStorage.getItem('settings')) || {} } catch { return {} }
   })
   const [modifiedInfo, setModifiedInfo] = useState({})
-  const unsubscribesRef = useRef([])
 
-  // Setup realtime listeners when user logs in
+  // Setup realtime listeners - shared path for all users
   useEffect(() => {
     if (!user) return
 
     const unsubs = []
-    const basePath = `users/${user.uid}`
 
-    // Listen to each collection
     COLLECTIONS.forEach(k => {
-      const dbRef = ref(rtdb, `${basePath}/${k}`)
+      const dbRef = ref(rtdb, `${SHARED_PATH}/${k}`)
       const unsub = onValue(dbRef, (snapshot) => {
         if (snapshot.exists()) {
           const val = snapshot.val()
@@ -54,9 +53,8 @@ export function DataProvider({ children }) {
       unsubs.push(() => unsub())
     })
 
-    // Listen to settings
-    const settingsRef = ref(rtdb, `${basePath}/settings`)
-    const unsub = onValue(settingsRef, (snapshot) => {
+    const settingsDbRef = ref(rtdb, `${SHARED_PATH}/settings`)
+    const unsub = onValue(settingsDbRef, (snapshot) => {
       if (snapshot.exists()) {
         const s = snapshot.val().value || {}
         setSettings(s)
@@ -67,7 +65,6 @@ export function DataProvider({ children }) {
     })
     unsubs.push(() => unsub())
 
-    unsubscribesRef.current = unsubs
     return () => unsubs.forEach(u => u())
   }, [user])
 
@@ -81,7 +78,7 @@ export function DataProvider({ children }) {
 
     if (user) {
       try {
-        const dbRef = ref(rtdb, `users/${user.uid}/${k}`)
+        const dbRef = ref(rtdb, `${SHARED_PATH}/${k}`)
         await rtdbSet(dbRef, {
           items: v,
           lastModifiedBy: user.displayName || user.email || 'unknown',
@@ -100,8 +97,7 @@ export function DataProvider({ children }) {
     lsSet('settings', s)
     if (user) {
       try {
-        const dbRef = ref(rtdb, `users/${user.uid}/settings`)
-        await rtdbSet(dbRef, { value: s })
+        await rtdbSet(ref(rtdb, `${SHARED_PATH}/settings`), { value: s })
       } catch (e) {
         console.error('RTDB settings save error:', e.message)
       }
