@@ -8,51 +8,81 @@ export function printEstimateDoc(doc, settings, client) {
   const vatAmt = Math.round(ct * 0.1)
   const w = window.open('', '', 'width=900,height=700')
 
+  // 총 항목 수 계산 → 행수가 많으면 폰트 자동 축소
+  let rowCount = 0
+  ;(doc.sections || []).forEach(sec => {
+    rowCount += 1
+    sec.items.forEach(it => {
+      const conUnit = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
+      const conAmt = Number(it.qty || 0) * conUnit
+      if (it.name || conAmt > 0) rowCount += 1
+    })
+  })
+
+  // 동적 스케일: 항목 많을수록 더 압축
+  let tblFont = 9, tblPad = 3, rowH = 1.2
+  if (rowCount > 25) { tblFont = 8; tblPad = 2; rowH = 1.15 }
+  if (rowCount > 35) { tblFont = 7.5; tblPad = 1.5; rowH = 1.1 }
+  if (rowCount > 45) { tblFont = 7; tblPad = 1; rowH = 1.05 }
+
   let secHtml = ''
   ;(doc.sections || []).forEach(sec => {
-    secHtml += `<tr><td colspan="7" style="background:#f0f0f0;font-weight:700;border-top:2px solid #999;">${sec.workType} (${sec.area})</td></tr>`
+    secHtml += `<tr><td colspan="6" style="background:#f0f0f0;font-weight:700;border-top:1.5px solid #999;padding:${tblPad}px 5px;">${sec.workType} (${sec.area})</td></tr>`
     sec.items.forEach(it => {
       const conUnit = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
       const conAmt = Number(it.qty || 0) * conUnit
       if (it.name || conAmt > 0) {
-        secHtml += `<tr><td>${it.name || ''}</td><td>${it.spec || ''}</td><td style="text-align:center;">${it.unit || ''}</td><td style="text-align:right;">${Number(it.qty || 0).toLocaleString()}</td><td style="text-align:right;">${conUnit.toLocaleString()}</td><td style="text-align:right;">${conAmt.toLocaleString()}</td><td></td></tr>`
+        secHtml += `<tr><td>${it.name || ''}</td><td>${it.spec || ''}</td><td style="text-align:center;">${it.unit || ''}</td><td style="text-align:right;">${Number(it.qty || 0).toLocaleString()}</td><td style="text-align:right;">${conUnit.toLocaleString()}</td><td style="text-align:right;">${conAmt.toLocaleString()}</td></tr>`
       }
     })
   })
 
   w.document.write(`<!DOCTYPE html><html><head>${meta}<title>견적서</title>
-  <style>body{font-family:${fontFamily};padding:15mm 12mm;color:#111;font-size:11pt;line-height:1.5;max-width:210mm;margin:0 auto;}
-  h1{text-align:center;font-size:22pt;font-weight:800;letter-spacing:2px;border-bottom:3px solid #111;padding-bottom:12px;margin-bottom:16px;}
-  .info{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin-bottom:16px;font-size:10pt;}.info .label{color:#555;font-weight:600;}
-  .total-box{border:2px solid #111;border-radius:6px;padding:12px 20px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;font-size:12pt;}.total-box .amount{font-size:18pt;font-weight:800;}
-  table{width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:12px;}th{background:#f5f5f5;border:1px solid #ccc;padding:6px 8px;font-weight:700;text-align:center;}td{border:1px solid #ddd;padding:5px 8px;}
-  .pay-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;font-size:9.5pt;}.pay-card{border:1px solid #ccc;border-radius:4px;padding:8px;text-align:center;}.plabel{font-size:9pt;color:#555;font-weight:600;}.pvalue{font-size:13pt;font-weight:700;margin-top:2px;}
-  .footer{margin-top:24px;padding-top:12px;border-top:2px solid #111;display:flex;justify-content:space-between;font-size:10pt;}.company{font-size:14pt;font-weight:700;}
-  @page{margin:15mm 12mm;size:A4;}</style></head><body>
+  <style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{font-family:${fontFamily};padding:10mm 10mm;color:#111;font-size:10pt;line-height:1.3;}
+  h1{text-align:center;font-size:18pt;font-weight:800;letter-spacing:3px;border-bottom:2px solid #111;padding-bottom:6px;margin:0 0 8px;}
+  .info{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px 16px;margin-bottom:8px;font-size:9pt;}.info .label{color:#555;font-weight:600;}
+  .top-row{display:grid;grid-template-columns:1.2fr 2fr;gap:8px;margin-bottom:8px;align-items:stretch;}
+  .total-box{border:1.5px solid #111;border-radius:4px;padding:6px 10px;display:flex;flex-direction:column;justify-content:center;font-size:9pt;}.total-box .amount{font-size:14pt;font-weight:800;margin-top:2px;}
+  .pay-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;font-size:8.5pt;}.pay-card{border:1px solid #ccc;border-radius:3px;padding:4px 3px;text-align:center;}.plabel{font-size:7.5pt;color:#555;font-weight:600;}.pvalue{font-size:10pt;font-weight:700;margin-top:1px;}
+  table{width:100%;border-collapse:collapse;font-size:${tblFont}pt;margin-bottom:6px;line-height:${rowH};}
+  th{background:#f5f5f5;border:1px solid #ccc;padding:${tblPad + 1}px 4px;font-weight:700;text-align:center;font-size:${tblFont}pt;}
+  td{border:1px solid #ddd;padding:${tblPad}px 5px;}
+  .footer{margin-top:10px;padding-top:6px;border-top:1.5px solid #111;display:flex;justify-content:space-between;font-size:9pt;}.company{font-size:12pt;font-weight:700;}
+  @page{margin:10mm;size:A4;}
+  @media print {
+    body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    tr,td,th{page-break-inside:avoid;}
+  }
+  </style></head><body>
   <h1>견 적 서</h1>
   <div class="info">
-    <div><span class="label">공사명: </span>${doc.workName || '-'}</div>
-    <div><span class="label">작성일: </span>${doc.date || '-'}</div>
-    <div><span class="label">현장: </span>${doc.workLocation || '-'}</div>
-    <div><span class="label">면적: </span>${doc.area || '-'}</div>
-    <div><span class="label">공사기간: </span>${doc.startDate || doc.period?.startDate || '-'} ~ ${doc.endDate || doc.period?.endDate || '-'}</div>
-    <div><span class="label">고객: </span>${client.name || '-'} ${client.phone || ''}</div>
+    <div><span class="label">공사명:</span> ${doc.workName || '-'}</div>
+    <div><span class="label">현장:</span> ${doc.workLocation || '-'}</div>
+    <div><span class="label">고객:</span> ${client.name || '-'} ${client.phone || ''}</div>
+    <div><span class="label">작성일:</span> ${doc.date || '-'}</div>
+    <div><span class="label">면적:</span> ${doc.area || '-'}</div>
+    <div><span class="label">기간:</span> ${doc.startDate || doc.period?.startDate || '-'} ~ ${doc.endDate || doc.period?.endDate || '-'}</div>
   </div>
-  <div class="total-box"><div>공급가액 (VAT 별도)</div><div class="amount">${ct.toLocaleString()}원</div></div>
-  <div class="pay-grid">
-    <div class="pay-card"><div class="plabel">계약금 (${doc.pay1 || 0}%)</div><div class="pvalue">${Math.round(ct * (doc.pay1 || 0) / 100).toLocaleString()}원</div></div>
-    <div class="pay-card"><div class="plabel">착수금 (${doc.pay2 || 0}%)</div><div class="pvalue">${Math.round(ct * (doc.pay2 || 0) / 100).toLocaleString()}원</div></div>
-    <div class="pay-card"><div class="plabel">중도금 (${doc.pay3 || 0}%)</div><div class="pvalue">${Math.round(ct * (doc.pay3 || 0) / 100).toLocaleString()}원</div></div>
-    <div class="pay-card"><div class="plabel">잔금 (${doc.pay4 || 0}%)</div><div class="pvalue">${Math.round(ct * (doc.pay4 || 0) / 100).toLocaleString()}원</div></div>
+  <div class="top-row">
+    <div class="total-box"><div>공급가액 (VAT 별도)</div><div class="amount">${ct.toLocaleString()}원</div></div>
+    <div class="pay-grid">
+      <div class="pay-card"><div class="plabel">계약금 (${doc.pay1 || 0}%)</div><div class="pvalue">${Math.round(ct * (doc.pay1 || 0) / 100).toLocaleString()}</div></div>
+      <div class="pay-card"><div class="plabel">착수금 (${doc.pay2 || 0}%)</div><div class="pvalue">${Math.round(ct * (doc.pay2 || 0) / 100).toLocaleString()}</div></div>
+      <div class="pay-card"><div class="plabel">중도금 (${doc.pay3 || 0}%)</div><div class="pvalue">${Math.round(ct * (doc.pay3 || 0) / 100).toLocaleString()}</div></div>
+      <div class="pay-card"><div class="plabel">잔금 (${doc.pay4 || 0}%)</div><div class="pvalue">${Math.round(ct * (doc.pay4 || 0) / 100).toLocaleString()}</div></div>
+    </div>
   </div>
-  <table><thead><tr><th>품명</th><th>규격</th><th>단위</th><th>수량</th><th>단가</th><th>금액</th><th>비고</th></tr></thead>
+  <table><thead><tr><th style="width:28%;">품명</th><th style="width:22%;">규격</th><th style="width:6%;">단위</th><th style="width:10%;">수량</th><th style="width:14%;">단가</th><th style="width:20%;">금액</th></tr></thead>
   <tbody>${secHtml}</tbody>
   <tfoot>
-    <tr><td colspan="5" style="text-align:right;font-weight:700;border-top:2px solid #111;">공급가액</td><td style="text-align:right;font-weight:700;border-top:2px solid #111;">${ct.toLocaleString()}</td><td style="border-top:2px solid #111;"></td></tr>
-    <tr><td colspan="5" style="text-align:right;">부가세 (10%)</td><td style="text-align:right;">${vatAmt.toLocaleString()}</td><td></td></tr>
-    <tr><td colspan="5" style="text-align:right;font-weight:800;font-size:11pt;">총 합계 (VAT포함)</td><td style="text-align:right;font-weight:800;font-size:11pt;">${(ct + vatAmt).toLocaleString()}</td><td></td></tr>
+    <tr><td colspan="5" style="text-align:right;font-weight:700;border-top:1.5px solid #111;">공급가액</td><td style="text-align:right;font-weight:700;border-top:1.5px solid #111;">${ct.toLocaleString()}</td></tr>
+    <tr><td colspan="5" style="text-align:right;">부가세 (10%)</td><td style="text-align:right;">${vatAmt.toLocaleString()}</td></tr>
+    <tr><td colspan="5" style="text-align:right;font-weight:800;background:#f5f5f5;">합계 (VAT포함)</td><td style="text-align:right;font-weight:800;background:#f5f5f5;">${(ct + vatAmt).toLocaleString()}</td></tr>
   </tfoot></table>
-  <div class="footer"><div style="font-size:9pt;color:#555;">위와 같이 견적합니다.</div><div style="text-align:right;"><div class="company">${settings.company || ''}</div><div style="font-size:9pt;color:#555;">${settings.phone || ''} | ${settings.email || ''}</div></div></div>
+  <div class="footer"><div style="font-size:8.5pt;color:#555;">위와 같이 견적합니다.</div><div style="text-align:right;"><div class="company">${settings.company || ''}</div><div style="font-size:8pt;color:#555;">${settings.phone || ''} ${settings.email ? '| ' + settings.email : ''}</div></div></div>
   </body></html>`)
   w.document.close()
   setTimeout(() => w.print(), 300)
