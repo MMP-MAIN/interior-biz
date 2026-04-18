@@ -259,14 +259,48 @@ export default function Documents() {
       {/* 입력 모드 바 */}
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 10, marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 4, background: '#fff', border: '1px solid #d4d4d4', borderRadius: 8, padding: 2 }}>
-          <button type="button" onClick={() => setSimpleMode(true)} style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: simpleMode ? '#111' : 'transparent', color: simpleMode ? '#fff' : '#555', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>간편 (단가 1개)</button>
-          <button type="button" onClick={() => setSimpleMode(false)} style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: !simpleMode ? '#111' : 'transparent', color: !simpleMode ? '#fff' : '#555', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>상세 (재료/노무/경비)</button>
+          <button type="button" onClick={() => {
+            // 간편으로 전환: 현재 상세 값을 합쳐 비율에 맞게 재분배해 정합성 유지
+            const ns = sections.map(sec => ({
+              ...sec,
+              items: sec.items.map(it => {
+                const ex = (Number(it.exMat)||0) + (Number(it.exLab)||0) + (Number(it.exExp)||0)
+                const cn = (Number(it.conMat)||0) + (Number(it.conLab)||0) + (Number(it.conExp)||0)
+                if (ex === 0 && cn === 0) return it
+                const e = splitUnit(ex, sec.workType, it.name)
+                const c = splitUnit(cn, sec.workType, it.name)
+                return { ...it, exMat: e.mat, exLab: e.lab, exExp: e.exp, conMat: c.mat, conLab: c.lab, conExp: c.exp }
+              })
+            }))
+            setSections(ns)
+            setSimpleMode(true)
+          }} style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: simpleMode ? '#111' : 'transparent', color: simpleMode ? '#fff' : '#555', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>간편 (단가 1개)</button>
+          <button type="button" onClick={() => {
+            // 상세로 전환: 간편에서 입력한 단가는 이미 재료/노무/경비로 분배돼 있음 → 그대로 표시
+            // 다만 값이 0이면 현재 단가를 공종 비율로 재분배해 의미있는 값 채움
+            const ns = sections.map(sec => ({
+              ...sec,
+              items: sec.items.map(it => {
+                const ex = (Number(it.exMat)||0) + (Number(it.exLab)||0) + (Number(it.exExp)||0)
+                if (ex > 0 && (Number(it.exMat)===0 || Number(it.exLab)===0)) {
+                  const e = splitUnit(ex, sec.workType, it.name)
+                  return { ...it, exMat: e.mat, exLab: e.lab, exExp: e.exp }
+                }
+                return it
+              })
+            }))
+            setSections(ns)
+            setSimpleMode(false)
+            const hasData = ns.some(sec => sec.items.some(it => (it.exMat||0)+(it.exLab||0)+(it.exExp||0) > 0))
+            if (hasData) showToast('간편 입력값이 재료/노무/경비로 자동 분배되었습니다')
+          }} style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: !simpleMode ? '#111' : 'transparent', color: !simpleMode ? '#fff' : '#555', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>상세 (재료/노무/경비)</button>
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
           <input type="checkbox" checked={autoMargin} onChange={e => setAutoMargin(e.target.checked)} style={{ width: 16, height: 16, accentColor: '#111' }} />
           자동 마진 (실행가 입력 시 계약가 자동 계산)
         </label>
         <span style={{ fontSize: 11, color: '#888' }}>{autoMargin ? '✓ 활성' : '끈 상태 - 계약가를 직접 입력하세요'}</span>
+        {!simpleMode && <span style={{ fontSize: 11, color: '#111', background: '#fff3cd', padding: '3px 10px', borderRadius: 10, border: '1px solid #e5e5e5', fontWeight: 600 }}>💡 간편 입력값이 시세 비율로 자동 분배되어 여기에 표시됩니다</span>}
       </div>
 
       {/* Step 1: Basic Info */}
