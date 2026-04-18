@@ -1,4 +1,5 @@
 import { CONTRACT_ARTICLES } from '../constants/contract'
+import { WARRANTY_BY_TRADE, WARRANTY_NOTICE } from '../constants/warranty'
 
 const meta = '<meta charset="UTF-8">'
 const fontFamily = "'Malgun Gothic','Apple SD Gothic Neo','Pretendard',sans-serif"
@@ -250,7 +251,28 @@ export function printContractDoc(doc, settings, client) {
     <tr>${payDates.map(dt => `<td style="border:1px solid #ccc;padding:6px;text-align:center;font-size:11px;color:#888;">${dt || '-'}</td>`).join('')}</tr>
   </table>
   ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(c => `<div class="clause">${c}</div>`).join('')}</div>`).join('')}
-  ${doc.warranty ? `<div style="margin:16px 0;padding:12px 16px;background:#f9f9f9;border-radius:8px;font-size:14px;line-height:1.6;"><strong>하자보수:</strong> ${doc.warranty} | 하자보증금: ${doc.warrantyPct || 0}%</div>` : ''}
+
+  <div style="margin:16px 0;padding:14px 16px;border:1px solid #111;border-radius:8px;page-break-inside:avoid;">
+    <div style="font-weight:700;font-size:15px;margin-bottom:8px;">[별표] 공정별 하자보수 책임기간</div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead><tr style="background:#f5f5f5;">
+        <th style="border:1px solid #ccc;padding:5px 8px;text-align:left;">공정</th>
+        <th style="border:1px solid #ccc;padding:5px 8px;width:60px;">기간</th>
+        <th style="border:1px solid #ccc;padding:5px 8px;text-align:left;">주요 하자 범위</th>
+      </tr></thead>
+      <tbody>
+        ${WARRANTY_BY_TRADE.map(w => `<tr>
+          <td style="border:1px solid #ddd;padding:4px 8px;font-weight:600;">${w.trade}</td>
+          <td style="border:1px solid #ddd;padding:4px 8px;text-align:center;font-weight:700;">${w.period}</td>
+          <td style="border:1px solid #ddd;padding:4px 8px;color:#555;">${w.note}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    <ul style="margin:10px 0 0 18px;padding:0;font-size:12px;color:#444;line-height:1.7;">
+      ${WARRANTY_NOTICE.map(n => `<li>${n}</li>`).join('')}
+    </ul>
+  </div>
+  ${doc.warranty ? `<div style="margin:12px 0;padding:10px 14px;background:#f9f9f9;border-radius:8px;font-size:13px;line-height:1.6;"><strong>추가 하자보수 약정:</strong> ${doc.warranty} | 하자보증금: ${doc.warrantyPct || 0}%</div>` : ''}
   ${doc.special ? `<div style="margin:12px 0;padding:12px 16px;background:#fffbeb;border-radius:8px;font-size:14px;line-height:1.6;"><strong>특약사항:</strong><br>${(doc.special || '').replace(/\n/g, '<br>')}</div>` : ''}
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;">
     <div style="text-align:center;padding:20px;border:1px solid #ccc;border-radius:8px;"><div style="font-size:12px;color:#888;margin-bottom:16px;">도급인 (갑)</div><div style="border-top:1px solid #999;padding-top:8px;">${client.name || '_______________'} (인)</div></div>

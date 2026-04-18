@@ -5,6 +5,7 @@ import { useToast } from '../contexts/ToastContext'
 import { WORK_TYPES, AREAS } from '../constants/defaults'
 import { CONTRACT_ARTICLES } from '../constants/contract'
 import { PRESET_ITEMS } from '../constants/presets'
+import { WARRANTY_BY_TRADE } from '../constants/warranty'
 import MarketPanel from '../components/MarketPanel'
 import { printEstimateDoc, printDetailedDoc, printContractDoc } from '../utils/print'
 
@@ -692,8 +693,24 @@ export default function Documents() {
           </div>
           <div className="form-row-3">
             <div className="form-group"><label><input type="checkbox" checked={form.vat} onChange={e => setForm({ ...form, vat: e.target.checked })} style={{ marginRight: 8 }} />부가세 포함</label></div>
-            <div className="form-group"><label>하자보수 기간</label><input value={form.warranty} onChange={e => setForm({ ...form, warranty: e.target.value })} placeholder="준공일로부터 1년" /></div>
+            <div className="form-group"><label>추가 하자보수 약정</label><input value={form.warranty} onChange={e => setForm({ ...form, warranty: e.target.value })} placeholder="기본 공정별 표준 기간 적용 (하단 참조)" /></div>
             <div className="form-group"><label>하자보증금 (%)</label><input type="number" value={form.warrantyPct} onChange={e => setForm({ ...form, warrantyPct: Number(e.target.value) })} /></div>
+          </div>
+
+          {/* 공정별 표준 하자보수 기간 안내 */}
+          <div style={{ marginTop: 8, padding: '12px 14px', border: '1px solid #111', borderRadius: 8, background: '#fafafa' }}>
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>📋 공정별 표준 하자보수 기간 (계약서에 자동 포함됨)</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '4px 12px', fontSize: 12 }}>
+              {WARRANTY_BY_TRADE.map((w, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 8px', background: '#fff', border: '1px solid #e5e5e5', borderRadius: 4 }}>
+                  <span>{w.trade}</span>
+                  <strong>{w.period}</strong>
+                </div>
+              ))}
+            </div>
+            <div style={{ marginTop: 8, fontSize: 11, color: '#666', lineHeight: 1.6 }}>
+              ※ 건설산업기본법 시행령 기준. 준공일로부터 기산. 상세 문구는 계약서 출력 시 자동으로 첨부됩니다.
+            </div>
           </div>
           <div className="form-group"><label>특약사항</label><textarea rows={3} value={form.special} onChange={e => setForm({ ...form, special: e.target.value })} placeholder="특약사항을 입력하세요..." /></div>
           <div className="form-group"><label>비고</label><textarea rows={2} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="추가 메모..." /></div>
