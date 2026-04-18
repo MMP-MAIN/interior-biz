@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { APT_PRICING, SCOPE_PRICING, TRADE_PRICING, COMMERCIAL_PRICING, CONSULT_TIPS } from '../constants/pricing'
 import { MARKET_DATA } from '../constants/market'
+import { QUICK_ITEMS } from '../constants/quickItems'
 
 const MATERIAL_CATS = [
   { key: 'all',   label: '전체' },
@@ -59,6 +60,7 @@ export default function Pricing() {
         <button className={`tab-btn${tab === 'scope' ? ' active' : ''}`} onClick={() => setTab('scope')}>공사 범위별</button>
         <button className={`tab-btn${tab === 'trade' ? ' active' : ''}`} onClick={() => setTab('trade')}>공종별</button>
         <button className={`tab-btn${tab === 'commercial' ? ' active' : ''}`} onClick={() => setTab('commercial')}>상가·업종별</button>
+        <button className={`tab-btn${tab === 'quick' ? ' active' : ''}`} onClick={() => setTab('quick')}>품목 시세 DB</button>
         <button className={`tab-btn${tab === 'material' ? ' active' : ''}`} onClick={() => setTab('material')}>재료 시세</button>
         <button className={`tab-btn${tab === 'labor' ? ' active' : ''}`} onClick={() => setTab('labor')}>인건비 시세</button>
         <button className={`tab-btn${tab === 'tips' ? ' active' : ''}`} onClick={() => setTab('tips')}>상담 체크포인트</button>
@@ -311,6 +313,58 @@ export default function Pricing() {
           </div>
         </>
       )}
+
+      {/* 품목 시세 DB - 대화형 입력에 쓰이는 내장 품목 */}
+      {tab === 'quick' && (() => {
+        const workTypes = [...new Set(QUICK_ITEMS.map(i => i.workType))]
+        const filtered = QUICK_ITEMS.filter(i => !search || i.name.includes(search) || (i.aliases || []).some(a => a.includes(search)) || i.workType.includes(search))
+        return (
+          <>
+            <div style={{ marginBottom: 12, padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8, fontSize: 12, color: '#444' }}>
+              💡 <strong>문서작성 &gt; 대화형 자동 입력</strong>에서 이 품목들을 그대로 적으면 시세가 자동 매칭됩니다.
+              별칭(aliases)도 인식하므로 "천정"/"천장" 같은 표현도 동일하게 처리됩니다.
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <input type="text" placeholder="품목/공종 검색 (예: 우물천장, 목공, 타일)..." value={search} onChange={e => setSearch(e.target.value)}
+                style={{ width: 320, padding: '8px 12px', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 14 }} />
+            </div>
+            <div className="card">
+              <div className="card-header">
+                <h3>내장 품목 DB · {filtered.length}건 / 전체 {QUICK_ITEMS.length}건</h3>
+                <span style={{ fontSize: 11, color: '#888' }}>{workTypes.length}개 공종 커버</span>
+              </div>
+              <div className="card-body" style={{ overflowX: 'auto' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>공종</th>
+                      <th>품명</th>
+                      <th>규격</th>
+                      <th>단위</th>
+                      <th style={{ textAlign: 'right' }}>실행단가</th>
+                      <th>별칭</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.length === 0 ? (
+                      <tr><td colSpan={6} style={{ textAlign: 'center', padding: 30, color: '#888' }}>검색 결과 없음</td></tr>
+                    ) : filtered.map((item, i) => (
+                      <tr key={i}>
+                        <td style={{ fontSize: 12 }}>{item.workType}</td>
+                        <td><strong>{item.name}</strong></td>
+                        <td style={{ fontSize: 12, color: '#555' }}>{item.spec || '-'}</td>
+                        <td style={{ fontSize: 12, textAlign: 'center' }}>{item.unit}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(item.price)}원</td>
+                        <td style={{ fontSize: 11, color: '#888' }}>{(item.aliases || []).join(', ') || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )
+      })()}
 
       {/* 재료 시세 */}
       {tab === 'material' && (() => {
