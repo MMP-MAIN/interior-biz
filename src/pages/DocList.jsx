@@ -35,6 +35,22 @@ export default function DocList() {
     showToast('문서 삭제 완료')
   }
 
+  // 기존 문서를 복사해 새 문서 작성 화면으로 이동
+  const copyDoc = (id) => {
+    const d = documents.find(x => x.id === id)
+    if (!d) return
+    const newNum = `EST-${new Date().getFullYear()}-${String(documents.length + 1).padStart(3, '0')}`
+    const newDoc = {
+      ...d,
+      id: Date.now().toString(36) + Math.random().toString(36).substr(2, 5),
+      number: newNum,
+      date: new Date().toISOString().split('T')[0]
+    }
+    set('documents', [newDoc, ...documents])
+    showToast('복사 완료 — 새 문서로 이동합니다')
+    navigate(`/documents/${newDoc.id}`)
+  }
+
   // Print helpers - uses shared print utility
   const openPrint = (docId, type) => {
     const d = documents.find(x => x.id === docId)
@@ -94,6 +110,7 @@ export default function DocList() {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <button className="btn btn-outline btn-sm" onClick={() => navigate(`/documents/${d.id}`)}>수정</button>
+                      <button className="btn btn-outline btn-sm" style={{ marginLeft: 4 }} onClick={() => copyDoc(d.id)} title="이 문서를 복사해 새 견적서로">복사</button>
                       <button className="btn btn-outline btn-sm" style={{ marginLeft: 4 }} onClick={() => navigate(`/expenses/${d.id}`)}>지출</button>
                       <button className="btn btn-danger btn-sm" style={{ marginLeft: 4 }} onClick={() => deleteDoc(d.id)}>삭제</button>
                     </td>

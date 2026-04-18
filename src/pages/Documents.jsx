@@ -24,6 +24,16 @@ export default function Documents() {
   const [extraItems, setExtraItems] = useState([])
   const [showPreset, setShowPreset] = useState({})
   const [showArticles, setShowArticles] = useState(false)
+  // UI 모드: 간편(단가 1개) / 상세(재료/노무/경비)
+  const [simpleMode, setSimpleMode] = useState(() => {
+    try { return localStorage.getItem('doc_simple_mode') !== 'false' } catch { return true }
+  })
+  // 자동 마진: 실행가 변경 시 계약가 자동 계산
+  const [autoMargin, setAutoMargin] = useState(() => {
+    try { return localStorage.getItem('doc_auto_margin') !== 'false' } catch { return true }
+  })
+  useEffect(() => { try { localStorage.setItem('doc_simple_mode', String(simpleMode)) } catch {} }, [simpleMode])
+  useEffect(() => { try { localStorage.setItem('doc_auto_margin', String(autoMargin)) } catch {} }, [autoMargin])
 
   const projects = get('projects')
   const clients = get('clients')
@@ -69,7 +79,18 @@ export default function Documents() {
   const updateItem = (si, ii, field, value) => {
     const newSections = sections.map((sec, i) => {
       if (i !== si) return sec
-      return { ...sec, items: sec.items.map((it, j) => j === ii ? { ...it, [field]: value } : it) }
+      const margin = Number(sec.margin || 0) / 100
+      return { ...sec, items: sec.items.map((it, j) => {
+        if (j !== ii) return it
+        const next = { ...it, [field]: value }
+        // 자동 마진: 실행가 필드가 변경되면 대응되는 계약가 자동 재계산
+        if (autoMargin) {
+          if (field === 'exMat') next.conMat = Math.round(Number(value || 0) * (1 + margin))
+          if (field === 'exLab') next.conLab = Math.round(Number(value || 0) * (1 + margin))
+          if (field === 'exExp') next.conExp = Math.round(Number(value || 0) * (1 + margin))
+        }
+        return next
+      }) }
     })
     setSections(newSections)
   }
@@ -92,13 +113,22 @@ export default function Documents() {
   }
 
   const addPresetItem = (si, preset) => {
+    const sec = sections[si]
+    const m = Number(sec.margin || 0) / 100
+    const exMat = preset.exMat || 0, exLab = preset.exLab || 0, exExp = preset.exExp || 0
     const newSections = [...sections]
     newSections[si] = {
       ...newSections[si],
-      items: [...newSections[si].items, { name: preset.name, spec: preset.spec || '', qty: 1, unit: preset.unit || '식', exMat: preset.exMat || 0, exLab: preset.exLab || 0, exExp: preset.exExp || 0, conMat: 0, conLab: 0, conExp: 0 }]
+      items: [...newSections[si].items, {
+        name: preset.name, spec: preset.spec || '', qty: 1, unit: preset.unit || '식',
+        exMat, exLab, exExp,
+        conMat: Math.round(exMat * (1 + m)),
+        conLab: Math.round(exLab * (1 + m)),
+        conExp: Math.round(exExp * (1 + m))
+      }]
     }
     setSections(newSections)
-    showToast(`"${preset.name}" 항목 추가됨`)
+    showToast(`"${preset.name}" 추가됨`)
   }
 
   const save = () => {
@@ -173,11 +203,24 @@ export default function Documents() {
       <div className="page-header">
         <h2>문서 작성</h2>
         <div className="btn-group">
-          <button className="btn btn-outline" onClick={printEstimate} style={{ background: '#1a73e8', color: '#fff', borderColor: '#1a73e8' }}>&#128424; 견적서</button>
+          <button className="btn btn-primary" onClick={printEstimate}>&#128424; 견적서</button>
           <button className="btn btn-outline" onClick={printDetailed}>&#128203; 상세견적</button>
           <button className="btn btn-outline" onClick={printContract}>&#128220; 계약서</button>
           <button className="btn btn-outline" onClick={clearForm}>&#128260; 새 문서</button>
         </div>
+      </div>
+
+      {/* 입력 모드 바 */}
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 10, marginBottom: 16 }}>
+        <div style={{ display: 'flex', gap: 4, background: '#fff', border: '1px solid #d4d4d4', borderRadius: 8, padding: 2 }}>
+          <button type="button" onClick={() => setSimpleMode(true)} style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: simpleMode ? '#111' : 'transparent', color: simpleMode ? '#fff' : '#555', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>간편 (단가 1개)</button>
+          <button type="button" onClick={() => setSimpleMode(false)} style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: !simpleMode ? '#111' : 'transparent', color: !simpleMode ? '#fff' : '#555', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>상세 (재료/노무/경비)</button>
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+          <input type="checkbox" checked={autoMargin} onChange={e => setAutoMargin(e.target.checked)} style={{ width: 16, height: 16, accentColor: '#111' }} />
+          자동 마진 (실행가 입력 시 계약가 자동 계산)
+        </label>
+        <span style={{ fontSize: 11, color: '#888' }}>{autoMargin ? '✓ 활성' : '끈 상태 - 계약가를 직접 입력하세요'}</span>
       </div>
 
       {/* Step 1: Basic Info */}
@@ -328,7 +371,18 @@ export default function Documents() {
                   {AREAS.map(a => <option key={a}>{a}</option>)}
                 </select>
                 <span style={{ fontSize: 11 }}>마진</span>
-                <input type="number" value={sec.margin} style={{ width: 50 }} onChange={e => { const ns = [...sections]; ns[si] = { ...ns[si], margin: Number(e.target.value) }; setSections(ns) }} />
+                <input type="number" value={sec.margin} style={{ width: 50 }} onChange={e => {
+                  const newMargin = Number(e.target.value)
+                  const m = newMargin / 100
+                  const ns = [...sections]
+                  ns[si] = { ...ns[si], margin: newMargin, items: autoMargin ? ns[si].items.map(it => ({
+                    ...it,
+                    conMat: Math.round((Number(it.exMat) || 0) * (1 + m)),
+                    conLab: Math.round((Number(it.exLab) || 0) * (1 + m)),
+                    conExp: Math.round((Number(it.exExp) || 0) * (1 + m))
+                  })) : ns[si].items }
+                  setSections(ns)
+                }} />
                 <span style={{ fontSize: 11 }}>%</span>
                 <button className="btn btn-sm btn-outline" onClick={() => applyMargin(si)}>마진 적용</button>
                 <button className="btn btn-sm btn-outline" onClick={() => setShowPreset({ ...showPreset, [si]: !showPreset[si] })}>자주쓰는 항목</button>
@@ -359,33 +413,79 @@ export default function Documents() {
               )}
 
               <div style={{ overflowX: 'auto' }}>
-              <table style={{ minWidth: 900 }}>
-                <thead><tr>
-                  <th>품명</th><th>규격</th><th>단위</th><th>수량</th>
-                  <th>실행재료</th><th>실행노무</th><th>실행경비</th>
-                  <th>계약재료</th><th>계약노무</th><th>계약경비</th>
-                  <th></th>
-                </tr></thead>
-                <tbody>
-                  {sec.items.map((it, ii) => (
-                    <tr key={ii}>
-                      <td><input className="tbl-input" value={it.name} onChange={e => updateItem(si, ii, 'name', e.target.value)} /></td>
-                      <td><input className="tbl-input" value={it.spec} onChange={e => updateItem(si, ii, 'spec', e.target.value)} /></td>
-                      <td><input className="tbl-input" value={it.unit} onChange={e => updateItem(si, ii, 'unit', e.target.value)} /></td>
-                      <td><input className="tbl-input tbl-input-num" type="number" value={it.qty} onChange={e => updateItem(si, ii, 'qty', Number(e.target.value))} /></td>
-                      <td><input className="tbl-input tbl-input-num" type="number" value={it.exMat} onChange={e => updateItem(si, ii, 'exMat', Number(e.target.value))} /></td>
-                      <td><input className="tbl-input tbl-input-num" type="number" value={it.exLab} onChange={e => updateItem(si, ii, 'exLab', Number(e.target.value))} /></td>
-                      <td><input className="tbl-input tbl-input-num" type="number" value={it.exExp} onChange={e => updateItem(si, ii, 'exExp', Number(e.target.value))} /></td>
-                      <td><input className="tbl-input tbl-input-num" type="number" value={it.conMat} onChange={e => updateItem(si, ii, 'conMat', Number(e.target.value))} /></td>
-                      <td><input className="tbl-input tbl-input-num" type="number" value={it.conLab} onChange={e => updateItem(si, ii, 'conLab', Number(e.target.value))} /></td>
-                      <td><input className="tbl-input tbl-input-num" type="number" value={it.conExp} onChange={e => updateItem(si, ii, 'conExp', Number(e.target.value))} /></td>
-                      <td>
-                        {sec.items.length > 1 && <button onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.filter((_, j) => j !== ii) }; setSections(ns) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)', fontSize: 16 }}>&times;</button>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {simpleMode ? (
+                <table style={{ minWidth: 560 }}>
+                  <thead><tr>
+                    <th>품명</th><th style={{ width: 120 }}>규격</th><th style={{ width: 60 }}>단위</th><th style={{ width: 70 }}>수량</th>
+                    <th style={{ width: 110 }}>실행단가</th><th style={{ width: 110 }}>계약단가</th><th style={{ width: 110 }}>금액</th><th style={{ width: 40 }}></th>
+                  </tr></thead>
+                  <tbody>
+                    {sec.items.map((it, ii) => {
+                      const exUnit = (Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0)
+                      const conUnit = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
+                      const amt = Number(it.qty || 0) * conUnit
+                      const handleEx = (v) => {
+                        // 간편: 실행단가 한 번에 exMat 하나에 저장
+                        updateItem(si, ii, 'exMat', v)
+                        // 간편 모드에선 exLab/exExp 0으로
+                        const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.map((x, j) => j === ii ? { ...x, exLab: 0, exExp: 0 } : x) }
+                        setSections(ns)
+                      }
+                      const handleCon = (v) => {
+                        // 간편: 계약단가 = conMat 하나에
+                        const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.map((x, j) => j === ii ? { ...x, conMat: v, conLab: 0, conExp: 0 } : x) }
+                        setSections(ns)
+                      }
+                      const onKey = (e) => {
+                        if (e.key === 'Enter' && ii === sec.items.length - 1) {
+                          e.preventDefault()
+                          const ns = [...sections]; ns[si] = { ...ns[si], items: [...ns[si].items, emptyRow()] }; setSections(ns)
+                        }
+                      }
+                      return (
+                        <tr key={ii}>
+                          <td><input className="tbl-input" value={it.name} onChange={e => updateItem(si, ii, 'name', e.target.value)} onKeyDown={onKey} /></td>
+                          <td><input className="tbl-input" value={it.spec} onChange={e => updateItem(si, ii, 'spec', e.target.value)} /></td>
+                          <td><input className="tbl-input" value={it.unit} onChange={e => updateItem(si, ii, 'unit', e.target.value)} /></td>
+                          <td><input className="tbl-input tbl-input-num" type="number" value={it.qty} onChange={e => updateItem(si, ii, 'qty', Number(e.target.value))} /></td>
+                          <td><input className="tbl-input tbl-input-num" type="number" value={exUnit} onChange={e => handleEx(Number(e.target.value))} /></td>
+                          <td><input className="tbl-input tbl-input-num" type="number" value={conUnit} onChange={e => handleCon(Number(e.target.value))} /></td>
+                          <td style={{ textAlign: 'right', fontWeight: 600, fontSize: 12 }}>{fmt(amt)}</td>
+                          <td>{sec.items.length > 1 && <button onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.filter((_, j) => j !== ii) }; setSections(ns) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)', fontSize: 16 }}>&times;</button>}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              ) : (
+                <table style={{ minWidth: 900 }}>
+                  <thead><tr>
+                    <th>품명</th><th>규격</th><th>단위</th><th>수량</th>
+                    <th>실행재료</th><th>실행노무</th><th>실행경비</th>
+                    <th>계약재료</th><th>계약노무</th><th>계약경비</th>
+                    <th></th>
+                  </tr></thead>
+                  <tbody>
+                    {sec.items.map((it, ii) => (
+                      <tr key={ii}>
+                        <td><input className="tbl-input" value={it.name} onChange={e => updateItem(si, ii, 'name', e.target.value)} /></td>
+                        <td><input className="tbl-input" value={it.spec} onChange={e => updateItem(si, ii, 'spec', e.target.value)} /></td>
+                        <td><input className="tbl-input" value={it.unit} onChange={e => updateItem(si, ii, 'unit', e.target.value)} /></td>
+                        <td><input className="tbl-input tbl-input-num" type="number" value={it.qty} onChange={e => updateItem(si, ii, 'qty', Number(e.target.value))} /></td>
+                        <td><input className="tbl-input tbl-input-num" type="number" value={it.exMat} onChange={e => updateItem(si, ii, 'exMat', Number(e.target.value))} /></td>
+                        <td><input className="tbl-input tbl-input-num" type="number" value={it.exLab} onChange={e => updateItem(si, ii, 'exLab', Number(e.target.value))} /></td>
+                        <td><input className="tbl-input tbl-input-num" type="number" value={it.exExp} onChange={e => updateItem(si, ii, 'exExp', Number(e.target.value))} /></td>
+                        <td><input className="tbl-input tbl-input-num" type="number" value={it.conMat} onChange={e => updateItem(si, ii, 'conMat', Number(e.target.value))} /></td>
+                        <td><input className="tbl-input tbl-input-num" type="number" value={it.conLab} onChange={e => updateItem(si, ii, 'conLab', Number(e.target.value))} /></td>
+                        <td><input className="tbl-input tbl-input-num" type="number" value={it.conExp} onChange={e => updateItem(si, ii, 'conExp', Number(e.target.value))} /></td>
+                        <td>
+                          {sec.items.length > 1 && <button onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.filter((_, j) => j !== ii) }; setSections(ns) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)', fontSize: 16 }}>&times;</button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
                 <button className="btn btn-outline btn-sm" onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: [...ns[si].items, emptyRow()] }; setSections(ns) }}>+ 항목 추가</button>
