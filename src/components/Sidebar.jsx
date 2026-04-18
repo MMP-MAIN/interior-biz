@@ -16,6 +16,7 @@ const NAV_ITEMS = [
     { to: '/finance', icon: '\u{1F4B0}', text: '재무', adminOnly: true }
   ]},
   { label: '도구', items: [
+    { to: '/pricing', icon: '\u{1F4CA}', text: '평당 시세' },
     { to: '/manual', icon: '\u{1F4D6}', text: '가이드' },
     { to: '/settings', icon: '\u2699', text: '설정' }
   ]}
