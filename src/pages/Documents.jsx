@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, Fragment } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
@@ -511,17 +511,35 @@ export default function Documents() {
                         })) }
                         setSections(ns)
                       }
+                      const [rM, rL, rE] = getRatio(sec.workType, it.name)
+                      const hasEx = exUnit > 0
                       return (
-                        <tr key={ii}>
+                        <Fragment key={ii}>
+                        <tr>
                           <td><input className="tbl-input" value={it.name} onChange={e => updateItem(si, ii, 'name', e.target.value)} onBlur={handleNameBlur} onKeyDown={onKey} /></td>
                           <td><input className="tbl-input" value={it.spec} onChange={e => updateItem(si, ii, 'spec', e.target.value)} /></td>
                           <td><input className="tbl-input" value={it.unit} onChange={e => updateItem(si, ii, 'unit', e.target.value)} /></td>
                           <td><input className="tbl-input tbl-input-num" type="number" value={it.qty} onChange={e => updateItem(si, ii, 'qty', Number(e.target.value))} /></td>
-                          <td><input className="tbl-input tbl-input-num" type="number" value={exUnit} onChange={e => handleEx(Number(e.target.value))} /></td>
-                          <td><input className="tbl-input tbl-input-num" type="number" value={conUnit} onChange={e => handleCon(Number(e.target.value))} /></td>
+                          <td><input className="tbl-input tbl-input-num" type="number" value={exUnit} onChange={e => handleEx(Number(e.target.value))}
+                            title={hasEx ? `자동 분배: 재료 ${fmt(it.exMat)} / 노무 ${fmt(it.exLab)} / 경비 ${fmt(it.exExp)}` : `시세 비율: 재료 ${Math.round(rM*100)}% / 노무 ${Math.round(rL*100)}% / 경비 ${Math.round(rE*100)}%`} /></td>
+                          <td><input className="tbl-input tbl-input-num" type="number" value={conUnit} onChange={e => handleCon(Number(e.target.value))}
+                            title={conUnit > 0 ? `자동 분배: 재료 ${fmt(it.conMat)} / 노무 ${fmt(it.conLab)} / 경비 ${fmt(it.conExp)}` : ''} /></td>
                           <td style={{ textAlign: 'right', fontWeight: 600, fontSize: 12 }}>{fmt(amt)}</td>
                           <td>{sec.items.length > 1 && <button onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.filter((_, j) => j !== ii) }; setSections(ns) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)', fontSize: 16 }}>&times;</button>}</td>
                         </tr>
+                        {hasEx && (
+                          <tr>
+                            <td colSpan={4} style={{ padding: '2px 6px 8px', fontSize: 10, color: '#888', borderBottom: '1px solid #eee' }}>
+                              <span style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 3, marginRight: 6 }}>시세 자동분배</span>
+                              공종: {sec.workType} · 비율 {Math.round(rM*100)} : {Math.round(rL*100)} : {Math.round(rE*100)}
+                            </td>
+                            <td colSpan={4} style={{ padding: '2px 6px 8px', fontSize: 10, color: '#444', borderBottom: '1px solid #eee' }}>
+                              실행 재료 <b>{fmt(it.exMat)}</b> · 노무 <b>{fmt(it.exLab)}</b> · 경비 <b>{fmt(it.exExp)}</b>
+                              {conUnit > 0 && <> &nbsp;|&nbsp; 계약 재료 <b>{fmt(it.conMat)}</b> · 노무 <b>{fmt(it.conLab)}</b> · 경비 <b>{fmt(it.conExp)}</b></>}
+                            </td>
+                          </tr>
+                        )}
+                        </Fragment>
                       )
                     })}
                   </tbody>
