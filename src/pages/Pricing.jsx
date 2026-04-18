@@ -1,11 +1,28 @@
 import { useState, useMemo } from 'react'
 import { APT_PRICING, SCOPE_PRICING, TRADE_PRICING, COMMERCIAL_PRICING, CONSULT_TIPS } from '../constants/pricing'
+import { MARKET_DATA } from '../constants/market'
+
+const MATERIAL_CATS = [
+  { key: 'all',   label: '전체' },
+  { key: '목재',  label: '목재·보드', match: /(합판|석고|MDF|집성|각재|목재|보드|보온)/ },
+  { key: '타일',  label: '타일·석재', match: /(타일|대리석|화강|석재|마감석)/ },
+  { key: '바닥',  label: '바닥재',    match: /(마루|강마루|원목|장판|데코|바닥)/ },
+  { key: '도배',  label: '도배·도장', match: /(도배|벽지|실크|합지|페인트|도료|퍼티|프라이머|친환경도)/ },
+  { key: '금속',  label: '금속·철물', match: /(스테인|스텐|철판|앵글|각파|경첩|피스|나사|철물|프레임)/ },
+  { key: '설비',  label: '설비·배관', match: /(PVC|배관|수전|엘보|티|소켓|밸브|맨홀|하수|보일러|난방)/ },
+  { key: '전기',  label: '전기·조명', match: /(전선|케이블|콘센트|스위치|분전|배선|조명|LED|등기구|다운라이트)/ },
+  { key: '창호',  label: '창호·유리', match: /(창|샷시|샤시|유리|복층|강화|도어|문)/ },
+  { key: '주방',  label: '주방·욕실', match: /(싱크|상판|하부장|상부장|세면|변기|욕조|샤워|후드)/ },
+  { key: '단열',  label: '단열·방수', match: /(단열|방수|우레탄|스티로폼|XPS|EPS|글라스울|방습)/ },
+]
 
 export default function Pricing() {
   const [tab, setTab] = useState('apt')
   const [pyeong, setPyeong] = useState(32)
   const [comPyeong, setComPyeong] = useState(20)
   const [comBizIdx, setComBizIdx] = useState(0)
+  const [matCat, setMatCat] = useState('all')
+  const [laborType, setLaborType] = useState('real') // 'official' or 'real'
   const [search, setSearch] = useState('')
 
   const aptMatch = useMemo(() => {
@@ -42,6 +59,8 @@ export default function Pricing() {
         <button className={`tab-btn${tab === 'scope' ? ' active' : ''}`} onClick={() => setTab('scope')}>공사 범위별</button>
         <button className={`tab-btn${tab === 'trade' ? ' active' : ''}`} onClick={() => setTab('trade')}>공종별</button>
         <button className={`tab-btn${tab === 'commercial' ? ' active' : ''}`} onClick={() => setTab('commercial')}>상가·업종별</button>
+        <button className={`tab-btn${tab === 'material' ? ' active' : ''}`} onClick={() => setTab('material')}>재료 시세</button>
+        <button className={`tab-btn${tab === 'labor' ? ' active' : ''}`} onClick={() => setTab('labor')}>인건비 시세</button>
         <button className={`tab-btn${tab === 'tips' ? ' active' : ''}`} onClick={() => setTab('tips')}>상담 체크포인트</button>
       </div>
 
@@ -292,6 +311,121 @@ export default function Pricing() {
           </div>
         </>
       )}
+
+      {/* 재료 시세 */}
+      {tab === 'material' && (() => {
+        const materials = MARKET_DATA.material || []
+        const filtered = materials.filter(m => {
+          if (search && !m.name.toLowerCase().includes(search.toLowerCase()) && !(m.note || '').toLowerCase().includes(search.toLowerCase())) return false
+          if (matCat === 'all') return true
+          const cat = MATERIAL_CATS.find(c => c.key === matCat)
+          return cat?.match ? cat.match.test(m.name) || cat.match.test(m.note || '') : true
+        })
+        return (
+          <>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+              {MATERIAL_CATS.map(c => (
+                <button key={c.key} onClick={() => setMatCat(c.key)}
+                  style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #d4d4d4', background: matCat === c.key ? '#111' : '#fff', color: matCat === c.key ? '#fff' : '#333', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <input type="text" placeholder="재료명 검색 (예: 합판, 타일, 전선)..." value={search} onChange={e => setSearch(e.target.value)}
+                style={{ width: 320, padding: '8px 12px', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 14 }} />
+            </div>
+            <div className="card">
+              <div className="card-header">
+                <h3>재료 시세 · {filtered.length}건</h3>
+                <span style={{ fontSize: 11, color: '#888' }}>2026년 상반기 시장 실거래가</span>
+              </div>
+              <div className="card-body" style={{ overflowX: 'auto' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>재료명</th>
+                      <th style={{ textAlign: 'right' }}>단가</th>
+                      <th>단위</th>
+                      <th>비고</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.length === 0 ? (
+                      <tr><td colSpan={4} style={{ textAlign: 'center', padding: 30, color: '#888' }}>검색 결과가 없습니다.</td></tr>
+                    ) : filtered.map((m, i) => (
+                      <tr key={i}>
+                        <td><strong>{m.name}</strong></td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(m.price)}원</td>
+                        <td style={{ fontSize: 12 }}>{m.unit || '-'}</td>
+                        <td style={{ fontSize: 12, color: '#555' }}>{m.note || ''}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )
+      })()}
+
+      {/* 인건비 시세 */}
+      {tab === 'labor' && (() => {
+        const labor = MARKET_DATA.labor || []
+        const filtered = labor.filter(l => !search || l.name.toLowerCase().includes(search.toLowerCase()) || (l.note || '').toLowerCase().includes(search.toLowerCase()))
+        return (
+          <>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+              <div style={{ display: 'flex', gap: 4, background: '#fff', border: '1px solid #d4d4d4', borderRadius: 8, padding: 2 }}>
+                <button type="button" onClick={() => setLaborType('real')}
+                  style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: laborType === 'real' ? '#111' : 'transparent', color: laborType === 'real' ? '#fff' : '#555', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>시장 실거래가</button>
+                <button type="button" onClick={() => setLaborType('official')}
+                  style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: laborType === 'official' ? '#111' : 'transparent', color: laborType === 'official' ? '#fff' : '#555', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>건설협회 공표가</button>
+              </div>
+              <input type="text" placeholder="직종 검색 (예: 목수, 타일)..." value={search} onChange={e => setSearch(e.target.value)}
+                style={{ width: 240, padding: '8px 12px', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 14 }} />
+            </div>
+            <div className="card">
+              <div className="card-header">
+                <h3>인건비 시세 · {filtered.length}개 직종 · 1일 기준</h3>
+                <span style={{ fontSize: 11, color: '#888' }}>대한건설협회 2026.1.1 공표 + 시장조사</span>
+              </div>
+              <div className="card-body" style={{ overflowX: 'auto' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>직종</th>
+                      <th style={{ textAlign: 'right' }}>공표가</th>
+                      <th style={{ textAlign: 'right' }}>실거래가</th>
+                      <th style={{ textAlign: 'right' }}>차이</th>
+                      <th>비고</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((l, i) => {
+                      const diff = l.real - l.official
+                      const pct = l.official > 0 ? Math.round(diff / l.official * 100) : 0
+                      return (
+                        <tr key={i} style={laborType === 'real' ? {} : {}}>
+                          <td><strong>{l.name}</strong></td>
+                          <td style={{ textAlign: 'right', fontWeight: laborType === 'official' ? 800 : 500, color: laborType === 'official' ? '#111' : '#888' }}>{fmt(l.official)}원</td>
+                          <td style={{ textAlign: 'right', fontWeight: laborType === 'real' ? 800 : 500, color: laborType === 'real' ? '#111' : '#888' }}>{fmt(l.real)}원</td>
+                          <td style={{ textAlign: 'right', fontSize: 12, color: '#555' }}>+{fmt(diff)} (+{pct}%)</td>
+                          <td style={{ fontSize: 12, color: '#555' }}>{l.note || ''}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                <div style={{ marginTop: 10, fontSize: 11, color: '#666', lineHeight: 1.7 }}>
+                  💡 공표가는 건설공사 표준품셈 기준. 실거래가는 시장 조사치로 지역·숙련도·공사기간에 따라 ±20% 변동.
+                  당일 현장지원·야간 작업은 150~200%, 일요일·공휴일은 150% 가산이 일반적.
+                </div>
+              </div>
+            </div>
+          </>
+        )
+      })()}
 
       {/* 상담 체크포인트 */}
       {tab === 'tips' && (
