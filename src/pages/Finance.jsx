@@ -83,7 +83,7 @@ export default function Finance() {
                   <td><span className={`badge ${f.type === 'income' ? 'badge-green' : 'badge-red'}`}>{f.type === 'income' ? '수입' : '지출'}</span></td>
                   <td>{f.date || '-'}</td>
                   <td>{f.item || '-'}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700, color: f.type === 'income' ? '#111' : '#c00' }}>{f.type === 'income' ? '+' : '-'}{fmt(f.amount)}원</td>
+                  <td style={{ textAlign: 'right', fontWeight: 700, color: '#111' }}>{f.type === 'income' ? '+' : '-'}{fmt(f.amount)}원</td>
                   <td>{(projects.find(p => p.id === f.projectId) || {}).name || '-'}</td>
                   <td>{f.memo || '-'}</td>
                   <td><button className="btn btn-danger btn-sm" onClick={() => deleteFinance(f.id)}>삭제</button></td>

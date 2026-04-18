@@ -87,8 +87,18 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* 빈 상태 안내 */}
+      {projects.length === 0 && documents.length === 0 && (
+        <div style={{ padding: '16px 20px', marginBottom: 16, border: '1.5px dashed #111', borderRadius: 10, background: '#fafafa' }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>시작 가이드</div>
+          <div style={{ fontSize: 13, color: '#555', lineHeight: 1.7 }}>
+            1. <b>프로젝트</b>에서 고객·현장 등록 → 2. <b>새 문서</b>에서 견적서 작성 → 3. <b>수입/지출</b>에 금액 기록
+          </div>
+        </div>
+      )}
+
       {/* VAT 토글 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, padding: '8px 14px', background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, padding: '8px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
           <input type="checkbox" checked={showVat} onChange={e => setShowVat(e.target.checked)} style={{ width: 18, height: 18, accentColor: '#111' }} />
           부가세(VAT 10%) 포함 표시

@@ -186,24 +186,59 @@ export default function Documents() {
         <div className="card-body">
           <div className="form-row-3">
             <div className="form-group"><label>고객 선택</label>
-              <select value={form.clientId} onChange={e => setForm({ ...form, clientId: e.target.value })}>
-                <option value="">-- 선택 --</option>
-                {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <select style={{ flex: 1 }} value={form.clientId} onChange={e => setForm({ ...form, clientId: e.target.value, projectId: '' })}>
+                  <option value="">-- 선택 --</option>
+                  {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                {form.clientId && (
+                  <button type="button" className="btn btn-outline btn-sm" title="선택 해제" onClick={() => setForm({ ...form, clientId: '', projectId: '' })}>✕</button>
+                )}
+                {form.clientId && (
+                  <button type="button" className="btn btn-outline btn-sm" title="이 고객 삭제 (데이터에서 완전 삭제)" onClick={() => {
+                    const c = clients.find(x => x.id === form.clientId)
+                    if (!c) return
+                    const relProjects = projects.filter(p => p.clientId === form.clientId)
+                    const msg = relProjects.length > 0
+                      ? `[${c.name}] 고객을 삭제합니다.\n연결된 프로젝트 ${relProjects.length}건도 함께 삭제됩니다. 계속?`
+                      : `[${c.name}] 고객을 삭제합니다. 계속?`
+                    if (!window.confirm(msg)) return
+                    set('clients', clients.filter(x => x.id !== form.clientId))
+                    if (relProjects.length > 0) set('projects', projects.filter(p => p.clientId !== form.clientId))
+                    setForm({ ...form, clientId: '', projectId: '' })
+                    showToast('삭제되었습니다', 'success')
+                  }}>🗑</button>
+                )}
+              </div>
             </div>
-            <div className="form-group"><label>프로젝트 선택</label>
-              <select value={form.projectId} onChange={e => {
-                const p = projects.find(x => x.id === e.target.value)
-                if (p) {
-                  const c = clients.find(x => x.id === p.clientId) || {}
-                  setForm({ ...form, projectId: e.target.value, clientId: p.clientId || form.clientId, workName: p.name || form.workName, workLocation: c.address || form.workLocation, area: p.area ? p.area + '평' : form.area })
-                } else {
-                  setForm({ ...form, projectId: e.target.value })
-                }
-              }}>
-                <option value="">-- 선택 --</option>
-                {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+            <div className="form-group"><label>프로젝트 선택 {form.clientId && <span style={{ fontSize: 11, color: 'var(--gray-500)', fontWeight: 400 }}>(해당 고객 {projects.filter(p => p.clientId === form.clientId).length}건)</span>}</label>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <select style={{ flex: 1 }} value={form.projectId} onChange={e => {
+                  const p = projects.find(x => x.id === e.target.value)
+                  if (p) {
+                    const c = clients.find(x => x.id === p.clientId) || {}
+                    setForm({ ...form, projectId: e.target.value, clientId: p.clientId || form.clientId, workName: p.name || form.workName, workLocation: c.address || form.workLocation, area: p.area ? p.area + '평' : form.area })
+                  } else {
+                    setForm({ ...form, projectId: e.target.value })
+                  }
+                }}>
+                  <option value="">-- 선택 --</option>
+                  {(form.clientId ? projects.filter(p => p.clientId === form.clientId) : projects).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                {form.projectId && (
+                  <button type="button" className="btn btn-outline btn-sm" title="선택 해제" onClick={() => setForm({ ...form, projectId: '' })}>✕</button>
+                )}
+                {form.projectId && (
+                  <button type="button" className="btn btn-outline btn-sm" title="이 프로젝트 삭제" onClick={() => {
+                    const p = projects.find(x => x.id === form.projectId)
+                    if (!p) return
+                    if (!window.confirm(`[${p.name}] 프로젝트를 삭제합니다. 계속?`)) return
+                    set('projects', projects.filter(x => x.id !== form.projectId))
+                    setForm({ ...form, projectId: '' })
+                    showToast('삭제되었습니다', 'success')
+                  }}>🗑</button>
+                )}
+              </div>
             </div>
             <div className="form-group"><label>작성일</label><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
           </div>

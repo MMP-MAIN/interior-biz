@@ -83,7 +83,12 @@ export default function Schedule() {
     for (let d = 1; d <= remaining; d++) cells.push({ day: d, otherMonth: true, date: '' })
   }
 
-  const catColor = (cat) => (SCHEDULE_CATEGORIES.find(c => c.value === cat) || {}).color || '#aaa'
+  // 흑백 고정: 카테고리별 회색 농도만 다르게
+  const catColor = (cat) => {
+    const idx = SCHEDULE_CATEGORIES.findIndex(c => c.value === cat)
+    const shades = ['#111', '#333', '#555', '#737373', '#a3a3a3', '#d4d4d4']
+    return shades[idx >= 0 ? idx % shades.length : 0]
+  }
   const getProjectName = (pid) => (projects.find(p => p.id === pid) || {}).name || ''
 
   // List view: schedules for current month
