@@ -5,6 +5,7 @@ import { useToast } from '../contexts/ToastContext'
 import { WORK_TYPES, AREAS } from '../constants/defaults'
 import { CONTRACT_ARTICLES } from '../constants/contract'
 import { PRESET_ITEMS } from '../constants/presets'
+import { QUICK_ITEMS, findQuickItem } from '../constants/quickItems'
 import MarketPanel from '../components/MarketPanel'
 import { printEstimateDoc, printDetailedDoc, printContractDoc } from '../utils/print'
 
@@ -57,6 +58,76 @@ const splitUnit = (unit, workType, name) => {
   return { mat, lab, exp: Math.max(0, exp) }
 }
 
+// 자연어 텍스트 → 견적 항목 리스트
+// 품목명만 적어도 자동 시세 매칭:
+//   "천장, 우물천장, 시스템단, 아치형가벽, 마이너스몰딩, 커텐박스, 팬트리반폴딩도어, 걸레받이, 9mm 문선"
+// 수량/단가 직접 지정도 가능:
+//   "타일공사 벽타일 10㎡ 15만원"
+const parseEstimateText = (text, workTypes) => {
+  if (!text || !text.trim()) return []
+
+  const lines = text.split(/[\n,;/]+/).map(l => l.trim()).filter(Boolean)
+  const items = []
+  let currentWorkType = null
+
+  for (let line of lines) {
+    // 1. 공종 명시 감지
+    const typeHit = workTypes.find(t => line.includes(t))
+      || workTypes.find(t => line.includes(t.replace('공사', '')) && t !== '기타공사')
+    if (typeHit) {
+      currentWorkType = typeHit
+      line = line.replace(typeHit, '').replace(typeHit.replace('공사', ''), '').trim()
+      if (!line) continue
+    }
+
+    // 2. 수량 감지
+    const qtyRe = /(\d+(?:\.\d+)?)\s*(㎡|m²|평|m(?![a-zA-Z가-힣])|개|식|EA|ea|장|set|본|회|곳|대|벌)/
+    const qtyMatch = line.match(qtyRe)
+
+    // 3. 단가 감지 (만원/천원/원)
+    const priceRe = /(\d+(?:,\d{3})*(?:\.\d+)?)\s*(만원|만|천원|천|원)?/g
+    const prices = [...line.matchAll(priceRe)].filter(m => {
+      if (qtyMatch && m.index === qtyMatch.index) return false
+      const n = parseFloat(m[1].replace(/,/g, ''))
+      return n >= 100 || (m[2] && (m[2].includes('만') || m[2].includes('천')))
+    })
+    const priceMatch = prices[prices.length - 1]
+
+    // 4. 품명 추출
+    let name = line
+    if (qtyMatch) name = name.replace(qtyMatch[0], '')
+    if (priceMatch) name = name.replace(priceMatch[0], '')
+    name = name.replace(/[·\s]+/g, ' ').trim()
+    if (!name) continue
+
+    // 5. QuickItem DB에서 자동 매칭 (시세 자동 조회)
+    const match = findQuickItem(name)
+
+    const userSpecifiedQty = qtyMatch ? parseFloat(qtyMatch[1].replace(/,/g, '')) : null
+    const userSpecifiedUnit = qtyMatch ? (qtyMatch[2] === 'm²' ? '㎡' : qtyMatch[2]) : null
+    let userSpecifiedPrice = 0
+    if (priceMatch) {
+      userSpecifiedPrice = parseFloat(priceMatch[1].replace(/,/g, ''))
+      const suffix = priceMatch[2] || ''
+      if (suffix === '만원' || suffix === '만') userSpecifiedPrice *= 10000
+      else if (suffix === '천원' || suffix === '천') userSpecifiedPrice *= 1000
+    }
+
+    items.push({
+      workType: (match && !currentWorkType) ? match.workType : (currentWorkType || match?.workType || '인테리어공사'),
+      name: match ? match.name : name,
+      spec: match ? match.spec : '',
+      qty: userSpecifiedQty ?? 1,
+      unit: userSpecifiedUnit || match?.unit || '식',
+      price: userSpecifiedPrice > 0 ? Math.round(userSpecifiedPrice) : (match?.price || 0),
+      matched: !!match,
+      matchScore: match?.score || 0
+    })
+  }
+
+  return items
+}
+
 export default function Documents() {
   const { id: editId } = useParams()
   const location = useLocation()
@@ -80,6 +151,64 @@ export default function Documents() {
   })
   useEffect(() => { try { localStorage.setItem('doc_simple_mode', String(simpleMode)) } catch {} }, [simpleMode])
   useEffect(() => { try { localStorage.setItem('doc_auto_margin', String(autoMargin)) } catch {} }, [autoMargin])
+
+  // 대화형 자연어 입력
+  const [chatInput, setChatInput] = useState('')
+  const [chatPreview, setChatPreview] = useState([])
+
+  // 미리보기 계산 (입력할 때마다)
+  useEffect(() => {
+    if (!chatInput.trim()) { setChatPreview([]); return }
+    setChatPreview(parseEstimateText(chatInput, WORK_TYPES))
+  }, [chatInput])
+
+  // 파싱 결과를 sections에 반영
+  const applyChatInput = () => {
+    if (chatPreview.length === 0) { showToast('입력된 항목이 없습니다', 'error'); return }
+
+    // 공종별 그룹화
+    const groups = {}
+    chatPreview.forEach(it => {
+      if (!groups[it.workType]) groups[it.workType] = []
+      groups[it.workType].push(it)
+    })
+
+    const newSections = [...sections]
+    Object.entries(groups).forEach(([wt, itms]) => {
+      // 기존 섹션에 같은 공종 있으면 거기에 추가, 없으면 새로 생성
+      let idx = newSections.findIndex(s => s.workType === wt)
+      if (idx < 0) {
+        // 첫 번째 섹션이 비어있으면 대체
+        if (newSections.length === 1 && newSections[0].items.length === 1 && !newSections[0].items[0].name && newSections[0].workType === '인테리어공사' && wt !== '인테리어공사') {
+          newSections[0] = { ...newSections[0], workType: wt, items: [] }
+          idx = 0
+        } else {
+          newSections.push({ workType: wt, area: '거실', margin: 25, items: [] })
+          idx = newSections.length - 1
+        }
+      }
+      const sec = newSections[idx]
+      const m = Number(sec.margin || 0) / 100
+      // 빈 행 제거 후 추가
+      const existing = sec.items.filter(x => x.name || (x.exMat||0)+(x.exLab||0)+(x.exExp||0) > 0)
+      itms.forEach(it => {
+        const { mat, lab, exp } = splitUnit(it.price || 0, it.workType, it.name)
+        existing.push({
+          name: it.name, spec: it.spec || '', qty: it.qty, unit: it.unit,
+          exMat: mat, exLab: lab, exExp: exp,
+          conMat: Math.round(mat * (1 + m)),
+          conLab: Math.round(lab * (1 + m)),
+          conExp: Math.round(exp * (1 + m))
+        })
+      })
+      newSections[idx] = { ...sec, items: existing.length > 0 ? existing : [emptyRow()] }
+    })
+    setSections(newSections)
+    setChatInput('')
+    setChatPreview([])
+    const matched = chatPreview.filter(it => it.matched).length
+    showToast(`${chatPreview.length}건 입력됨 (시세매칭 ${matched}건)`, 'success')
+  }
 
   const projects = get('projects')
   const clients = get('clients')
@@ -301,6 +430,75 @@ export default function Documents() {
         </label>
         <span style={{ fontSize: 11, color: '#888' }}>{autoMargin ? '✓ 활성' : '끈 상태 - 계약가를 직접 입력하세요'}</span>
         {!simpleMode && <span style={{ fontSize: 11, color: '#111', background: '#fff3cd', padding: '3px 10px', borderRadius: 10, border: '1px solid #e5e5e5', fontWeight: 600 }}>💡 간편 입력값이 시세 비율로 자동 분배되어 여기에 표시됩니다</span>}
+      </div>
+
+      {/* 💬 대화형 자연어 입력 */}
+      <div className="card" style={{ marginBottom: 16, border: '1.5px solid #111' }}>
+        <div className="card-header" style={{ background: '#111', color: '#fff', borderRadius: '16px 16px 0 0' }}>
+          <h3 style={{ color: '#fff', fontSize: 15 }}>💬 대화형 자동 입력</h3>
+          <span style={{ fontSize: 11, color: '#ccc' }}>품목명만 적어도 시세 자동 매칭 · 쉼표·줄바꿈으로 구분</span>
+        </div>
+        <div className="card-body">
+          <textarea
+            value={chatInput}
+            onChange={e => setChatInput(e.target.value)}
+            placeholder={`예시:
+천장, 우물천장, 시스템단, 아치형가벽, 마이너스몰딩, 커텐박스, 팬트리 반폴딩도어, 걸레받이, 9mm 문선
+
+또는 수량·단가 직접:
+타일공사 벽타일 10㎡ 15만원, 바닥타일 8㎡ 12만원
+목공사 천장 50㎡, 몰딩 30m 2만원
+전기공사 콘센트 5개, LED 다운라이트 10개`}
+            rows={5}
+            style={{ width: '100%', padding: '10px 12px', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 14, fontFamily: 'inherit', resize: 'vertical' }}
+          />
+          {chatPreview.length > 0 && (
+            <div style={{ marginTop: 10, padding: 10, background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+                미리보기 · {chatPreview.length}건
+                (<span style={{ color: '#111' }}>시세매칭 {chatPreview.filter(i => i.matched).length}건</span>
+                {chatPreview.filter(i => !i.matched).length > 0 && <span style={{ color: '#888' }}> · 미매칭 {chatPreview.filter(i => !i.matched).length}건</span>})
+              </div>
+              <div style={{ maxHeight: 180, overflowY: 'auto' }}>
+                <table style={{ width: '100%', fontSize: 12 }}>
+                  <thead><tr style={{ background: '#fff' }}>
+                    <th style={{ padding: '4px 6px', textAlign: 'left' }}>공종</th>
+                    <th style={{ padding: '4px 6px', textAlign: 'left' }}>품명</th>
+                    <th style={{ padding: '4px 6px' }}>수량</th>
+                    <th style={{ padding: '4px 6px' }}>단위</th>
+                    <th style={{ padding: '4px 6px', textAlign: 'right' }}>실행단가</th>
+                    <th style={{ padding: '4px 6px', textAlign: 'right' }}>금액</th>
+                  </tr></thead>
+                  <tbody>
+                    {chatPreview.map((it, i) => (
+                      <tr key={i} style={{ borderTop: '1px solid #eee' }}>
+                        <td style={{ padding: '3px 6px' }}>{it.workType}</td>
+                        <td style={{ padding: '3px 6px', fontWeight: 600 }}>
+                          {it.name}
+                          {it.matched ? <span style={{ marginLeft: 4, fontSize: 10, color: '#111', background: '#e5e5e5', padding: '1px 5px', borderRadius: 3 }}>시세매칭</span>
+                            : <span style={{ marginLeft: 4, fontSize: 10, color: '#666', background: '#fff5f5', padding: '1px 5px', borderRadius: 3, border: '1px solid #ddd' }}>수동 확인</span>}
+                          {it.spec && <span style={{ marginLeft: 4, fontSize: 10, color: '#888' }}>({it.spec})</span>}
+                        </td>
+                        <td style={{ padding: '3px 6px', textAlign: 'right' }}>{it.qty}</td>
+                        <td style={{ padding: '3px 6px', textAlign: 'center' }}>{it.unit}</td>
+                        <td style={{ padding: '3px 6px', textAlign: 'right' }}>{fmt(it.price)}원</td>
+                        <td style={{ padding: '3px 6px', textAlign: 'right', fontWeight: 700 }}>{fmt(it.qty * it.price)}원</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={applyChatInput} disabled={chatPreview.length === 0}>
+              ⚡ 자동 입력 ({chatPreview.length}건)
+            </button>
+            <button className="btn btn-outline" onClick={() => { setChatInput(''); setChatPreview([]) }}>지우기</button>
+            <span style={{ flex: 1 }}></span>
+            <span style={{ fontSize: 11, color: '#888', alignSelf: 'center' }}>DB: {QUICK_ITEMS.length}+ 품목 내장 · 수량 미지정 시 1로 표시, 단가 미지정 시 DB 시세 사용</span>
+          </div>
+        </div>
       </div>
 
       {/* Step 1: Basic Info */}
