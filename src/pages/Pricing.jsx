@@ -4,6 +4,8 @@ import { APT_PRICING, SCOPE_PRICING, TRADE_PRICING, COMMERCIAL_PRICING, CONSULT_
 export default function Pricing() {
   const [tab, setTab] = useState('apt')
   const [pyeong, setPyeong] = useState(32)
+  const [comPyeong, setComPyeong] = useState(20)
+  const [comBizIdx, setComBizIdx] = useState(0)
   const [search, setSearch] = useState('')
 
   const aptMatch = useMemo(() => {
@@ -197,6 +199,64 @@ export default function Pricing() {
       {/* 상가·업종별 */}
       {tab === 'commercial' && (
         <>
+          {/* 자동 계산기 */}
+          <div className="card" style={{ marginBottom: 16 }}>
+            <div className="card-header"><h3>업종·평수 자동 계산</h3></div>
+            <div className="card-body">
+              <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
+                <label style={{ fontWeight: 700, fontSize: 14 }}>업종:</label>
+                <select value={comBizIdx} onChange={e => setComBizIdx(Number(e.target.value))}
+                  style={{ padding: '8px 10px', border: '1.5px solid #111', borderRadius: 8, fontSize: 14, fontWeight: 600, minWidth: 200 }}>
+                  {COMMERCIAL_PRICING.map((b, i) => <option key={i} value={i}>{b.biz}</option>)}
+                </select>
+                <label style={{ fontWeight: 700, fontSize: 14 }}>평수:</label>
+                <input type="number" value={comPyeong} onChange={e => setComPyeong(e.target.value)}
+                  style={{ width: 80, padding: '8px 10px', border: '1.5px solid #111', borderRadius: 8, fontSize: 15, fontWeight: 600 }} />
+                <span style={{ fontSize: 13 }}>평</span>
+              </div>
+
+              {comPyeong > 0 && (() => {
+                const biz = COMMERCIAL_PRICING[comBizIdx]
+                const p = Number(comPyeong) || 0
+                return (
+                  <>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, padding: 14, background: '#fafafa', border: '1.5px solid #111', borderRadius: 10 }}>
+                      <div style={{ textAlign: 'center' }}>
+                        <div style={{ fontSize: 11, color: '#666', fontWeight: 600 }}>최저선</div>
+                        <div style={{ fontSize: 18, fontWeight: 700 }}>{fmt(manToWon(biz.min * p))}원</div>
+                        <div style={{ fontSize: 11, color: '#888' }}>평당 {biz.min}만원</div>
+                      </div>
+                      <div style={{ textAlign: 'center', borderLeft: '1px solid #ddd', borderRight: '1px solid #ddd' }}>
+                        <div style={{ fontSize: 11, color: '#111', fontWeight: 700 }}>표준</div>
+                        <div style={{ fontSize: 22, fontWeight: 800 }}>{fmt(manToWon(biz.mid * p))}원</div>
+                        <div style={{ fontSize: 11, color: '#333' }}>평당 {biz.mid}만원</div>
+                      </div>
+                      <div style={{ textAlign: 'center' }}>
+                        <div style={{ fontSize: 11, color: '#666', fontWeight: 600 }}>상한선</div>
+                        <div style={{ fontSize: 18, fontWeight: 700 }}>{fmt(manToWon(biz.max * p))}원</div>
+                        <div style={{ fontSize: 11, color: '#888' }}>평당 {biz.max}만원</div>
+                      </div>
+                    </div>
+                    <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8, fontSize: 12 }}>
+                      <div style={{ padding: '6px 10px', background: '#fff', border: '1px solid #e5e5e5', borderRadius: 6 }}>
+                        <div style={{ color: '#666', fontSize: 11 }}>기준</div>
+                        <div style={{ fontWeight: 600 }}>{biz.anchor}</div>
+                      </div>
+                      <div style={{ padding: '6px 10px', background: '#fff', border: '1px solid #e5e5e5', borderRadius: 6 }}>
+                        <div style={{ color: '#666', fontSize: 11 }}>체크포인트</div>
+                        <div style={{ fontWeight: 600 }}>{biz.tip}</div>
+                      </div>
+                      <div style={{ padding: '6px 10px', background: '#fff', border: '1px solid #e5e5e5', borderRadius: 6 }}>
+                        <div style={{ color: '#666', fontSize: 11 }}>VAT 포함 표준</div>
+                        <div style={{ fontWeight: 700 }}>{fmt(manToWon(biz.mid * p) * 1.1)}원</div>
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
+            </div>
+          </div>
+
           <div style={{ marginBottom: 12 }}>
             <input type="text" placeholder="업종 검색 (예: 카페, 병원)..." value={search} onChange={e => setSearch(e.target.value)}
               style={{ width: 280, padding: '8px 12px', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 14 }} />
@@ -217,7 +277,7 @@ export default function Pricing() {
                 </thead>
                 <tbody>
                   {COMMERCIAL_PRICING.filter(r => filterFn(r.biz + r.tip + r.anchor)).map((r, i) => (
-                    <tr key={i}>
+                    <tr key={i} onClick={() => setComBizIdx(COMMERCIAL_PRICING.findIndex(x => x.biz === r.biz))} style={{ cursor: 'pointer', background: COMMERCIAL_PRICING[comBizIdx]?.biz === r.biz ? '#fafafa' : '' }}>
                       <td><strong>{r.biz}</strong></td>
                       <td style={{ textAlign: 'right' }}>{r.min}</td>
                       <td style={{ textAlign: 'right', fontWeight: 700 }}>{r.mid}</td>
