@@ -11,6 +11,52 @@ import { printEstimateDoc, printDetailedDoc, printContractDoc } from '../utils/p
 const emptyRow = () => ({ name: '', spec: '', qty: 1, unit: '식', exMat: 0, exLab: 0, exExp: 0, conMat: 0, conLab: 0, conExp: 0 })
 const emptySection = () => ({ workType: '인테리어공사', area: '거실', margin: 25, items: [emptyRow()] })
 
+// 공종별 기본 분배 비율 (시세 통계 기준) — 재료 : 노무 : 경비
+const DEFAULT_RATIO = {
+  '인테리어공사': [0.35, 0.62, 0.03],
+  '목공사':       [0.45, 0.52, 0.03],
+  '전기공사':     [0.38, 0.60, 0.02],
+  '설비공사':     [0.40, 0.58, 0.02],
+  '타일공사':     [0.70, 0.28, 0.02],
+  '도배공사':     [0.55, 0.43, 0.02],
+  '마루공사':     [0.65, 0.33, 0.02],
+  '도장공사':     [0.35, 0.63, 0.02],
+  '석공사':       [0.75, 0.23, 0.02],
+  '주방공사':     [0.80, 0.18, 0.02],
+  '욕실공사':     [0.60, 0.38, 0.02],
+  '철거공사':     [0.10, 0.85, 0.05],
+  '창호공사':     [0.75, 0.23, 0.02],
+  '샷시공사':     [0.78, 0.20, 0.02],
+  '필름공사':     [0.55, 0.43, 0.02],
+  '가구공사':     [0.80, 0.18, 0.02],
+  '조명공사':     [0.70, 0.28, 0.02],
+  '기타공사':     [0.50, 0.48, 0.02],
+}
+
+// 프리셋에서 품명으로 유사항목 찾아 비율 계산. 없으면 공종 기본값 사용
+const getRatio = (workType, name) => {
+  const list = PRESET_ITEMS[workType] || []
+  const key = (name || '').replace(/\s/g, '')
+  if (key) {
+    // 포함 매칭
+    const hit = list.find(p => p.name.replace(/\s/g, '').includes(key) || key.includes(p.name.replace(/\s/g, '')))
+    if (hit) {
+      const total = (hit.exMat || 0) + (hit.exLab || 0) + (hit.exExp || 0)
+      if (total > 0) return [(hit.exMat || 0) / total, (hit.exLab || 0) / total, (hit.exExp || 0) / total]
+    }
+  }
+  return DEFAULT_RATIO[workType] || DEFAULT_RATIO['기타공사']
+}
+
+// 단가를 재료/노무/경비로 분배
+const splitUnit = (unit, workType, name) => {
+  const [rM, rL, rE] = getRatio(workType, name)
+  const mat = Math.round(unit * rM)
+  const lab = Math.round(unit * rL)
+  const exp = unit - mat - lab // 반올림 오차 흡수
+  return { mat, lab, exp: Math.max(0, exp) }
+}
+
 export default function Documents() {
   const { id: editId } = useParams()
   const location = useLocation()
@@ -424,16 +470,22 @@ export default function Documents() {
                       const exUnit = (Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0)
                       const conUnit = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
                       const amt = Number(it.qty || 0) * conUnit
+                      // 간편모드 실행단가 입력 → 공종/품명 시세 비율로 재료·노무·경비 자동 분배
                       const handleEx = (v) => {
-                        // 간편: 실행단가 한 번에 exMat 하나에 저장
-                        updateItem(si, ii, 'exMat', v)
-                        // 간편 모드에선 exLab/exExp 0으로
-                        const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.map((x, j) => j === ii ? { ...x, exLab: 0, exExp: 0 } : x) }
+                        const { mat, lab, exp } = splitUnit(Number(v || 0), sec.workType, it.name)
+                        const m = Number(sec.margin || 0) / 100
+                        const ns = [...sections]
+                        ns[si] = { ...ns[si], items: ns[si].items.map((x, j) => j !== ii ? x : ({
+                          ...x, exMat: mat, exLab: lab, exExp: exp,
+                          ...(autoMargin ? { conMat: Math.round(mat * (1 + m)), conLab: Math.round(lab * (1 + m)), conExp: Math.round(exp * (1 + m)) } : {})
+                        })) }
                         setSections(ns)
                       }
+                      // 간편모드 계약단가 입력 → 같은 비율로 자동 분배 (사용자 의도 반영)
                       const handleCon = (v) => {
-                        // 간편: 계약단가 = conMat 하나에
-                        const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.map((x, j) => j === ii ? { ...x, conMat: v, conLab: 0, conExp: 0 } : x) }
+                        const { mat, lab, exp } = splitUnit(Number(v || 0), sec.workType, it.name)
+                        const ns = [...sections]
+                        ns[si] = { ...ns[si], items: ns[si].items.map((x, j) => j === ii ? { ...x, conMat: mat, conLab: lab, conExp: exp } : x) }
                         setSections(ns)
                       }
                       const onKey = (e) => {
@@ -442,9 +494,26 @@ export default function Documents() {
                           const ns = [...sections]; ns[si] = { ...ns[si], items: [...ns[si].items, emptyRow()] }; setSections(ns)
                         }
                       }
+                      // 품명 확정 시 현재 단가를 해당 품목 시세 비율로 재분배
+                      const handleNameBlur = () => {
+                        const curEx = (Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0)
+                        const curCon = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
+                        if (curEx === 0 && curCon === 0) return
+                        const m = Number(sec.margin || 0) / 100
+                        const ex = splitUnit(curEx, sec.workType, it.name)
+                        const ns = [...sections]
+                        ns[si] = { ...ns[si], items: ns[si].items.map((x, j) => j !== ii ? x : ({
+                          ...x,
+                          exMat: ex.mat, exLab: ex.lab, exExp: ex.exp,
+                          ...(autoMargin
+                            ? { conMat: Math.round(ex.mat * (1 + m)), conLab: Math.round(ex.lab * (1 + m)), conExp: Math.round(ex.exp * (1 + m)) }
+                            : (curCon > 0 ? (() => { const c = splitUnit(curCon, sec.workType, it.name); return { conMat: c.mat, conLab: c.lab, conExp: c.exp } })() : {}))
+                        })) }
+                        setSections(ns)
+                      }
                       return (
                         <tr key={ii}>
-                          <td><input className="tbl-input" value={it.name} onChange={e => updateItem(si, ii, 'name', e.target.value)} onKeyDown={onKey} /></td>
+                          <td><input className="tbl-input" value={it.name} onChange={e => updateItem(si, ii, 'name', e.target.value)} onBlur={handleNameBlur} onKeyDown={onKey} /></td>
                           <td><input className="tbl-input" value={it.spec} onChange={e => updateItem(si, ii, 'spec', e.target.value)} /></td>
                           <td><input className="tbl-input" value={it.unit} onChange={e => updateItem(si, ii, 'unit', e.target.value)} /></td>
                           <td><input className="tbl-input tbl-input-num" type="number" value={it.qty} onChange={e => updateItem(si, ii, 'qty', Number(e.target.value))} /></td>
