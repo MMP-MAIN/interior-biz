@@ -27,7 +27,7 @@ export function printEstimateDoc(doc, settings, client) {
 
   let secHtml = ''
   ;(doc.sections || []).forEach(sec => {
-    secHtml += `<tr><td colspan="6" style="background:#f0f0f0;font-weight:700;border-top:1.5px solid #999;padding:${tblPad}px 5px;">${sec.workType} (${sec.area})</td></tr>`
+    secHtml += `<tr><td colspan="6" style="background:#f0f0f0;font-weight:700;border-top:1.5px solid #999;padding:${tblPad}px 5px;">${sec.workType}</td></tr>`
     sec.items.forEach(it => {
       const conUnit = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
       const conAmt = Number(it.qty || 0) * conUnit
@@ -126,7 +126,7 @@ export function printDetailedDoc(doc, settings, client) {
     const sTotal = sMat + sLab + sExp
     grandMat += sMat; grandLab += sLab; grandExp += sExp
     if (rows) {
-      secHtml += `<tr><td colspan="12" style="background:#111;color:#fff;padding:6px 10px;font-weight:700;border-top:2px solid #111;">${sec.workType}${sec.area ? ' · ' + sec.area : ''}</td></tr>
+      secHtml += `<tr><td colspan="12" style="background:#111;color:#fff;padding:6px 10px;font-weight:700;border-top:2px solid #111;">${sec.workType}</td></tr>
       ${rows}
       <tr style="background:#f5f5f5;">
         <td colspan="6" style="text-align:right;font-weight:700;padding:6px 8px;">소계</td>

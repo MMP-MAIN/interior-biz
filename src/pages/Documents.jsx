@@ -447,9 +447,6 @@ export default function Documents() {
                 <select value={sec.workType} onChange={e => { const ns = [...sections]; ns[si] = { ...ns[si], workType: e.target.value }; setSections(ns) }}>
                   {WORK_TYPES.map(t => <option key={t}>{t}</option>)}
                 </select>
-                <select value={sec.area} onChange={e => { const ns = [...sections]; ns[si] = { ...ns[si], area: e.target.value }; setSections(ns) }}>
-                  {AREAS.map(a => <option key={a}>{a}</option>)}
-                </select>
                 <span style={{ fontSize: 11 }}>마진</span>
                 <input type="number" value={sec.margin} style={{ width: 50 }} onChange={e => {
                   const newMargin = Number(e.target.value)
