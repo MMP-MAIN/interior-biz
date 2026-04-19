@@ -108,7 +108,7 @@ tr:hover td{background:var(--gray-50);}
 .expense-summary-card .es-label{font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;margin-bottom:4px;}
 .expense-summary-card .es-value{font-size:22px;font-weight:700;color:#111;}
 .expense-summary-card .es-sub{font-size:12px;color:var(--gray-500);margin-top:2px;}
-.expense-summary-card.over .es-value{color:#c00;}
+.expense-summary-card.over{border-color:#111;background:#fafafa;}.expense-summary-card.over .es-value{color:#111;}
 .expense-section{background:#fff;border:1px solid var(--gray-200);border-radius:14px;margin-bottom:16px;overflow:hidden;}
 .expense-section-head{display:flex;align-items:center;gap:12px;padding:16px 20px;background:var(--gray-50);cursor:pointer;user-select:none;}
 .expense-section-head:hover{background:var(--gray-100);}

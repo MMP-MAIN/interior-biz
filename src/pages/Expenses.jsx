@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
+import { docExecutionTotal, withVat, budgetUsagePct, budgetAlertLevel } from '../utils/finance'
+import BudgetBadge from '../components/BudgetBadge'
 
 export default function Expenses() {
   const { docId } = useParams()
@@ -11,11 +13,13 @@ export default function Expenses() {
 
   const documents = get('documents')
   const docExpenses = get('docExpenses')
+  const finances = get('finances')
+  const projects = get('projects')
   const clients = get('clients')
 
   const [selectedDocId, setSelectedDocId] = useState(docId || '')
   const [showVat, setShowVat] = useState(false)
-  const v = (amount) => showVat ? amount + Math.round(amount * 0.1) : amount
+  const v = (amount) => withVat(amount, showVat)
   const doc = documents.find(d => d.id === selectedDocId)
 
   // Payment status helpers
@@ -89,18 +93,47 @@ export default function Expenses() {
     })
   })
 
-  const budget = (doc.sections || []).reduce((s, sec) => s + sec.items.reduce((ss, it) => ss + Number(it.qty || 0) * ((Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0)), 0), 0)
+  const budget = docExecutionTotal(doc)
+
+  // 이 문서가 속한 프로젝트의 Finance 지출 합계 (자유 지출 등록분)
+  const finOutLinked = doc.projectId
+    ? finances.filter(f => f.type === 'expense' && f.projectId === doc.projectId)
+      .reduce((s, f) => s + Number(f.amount || 0), 0)
+    : 0
+  // 총 지출 누적 = 결제확인 + Finance 지출 등록분 (VAT 별도 기준)
+  const spentTotal = totalExpense + finOutLinked
+  const usagePct = budgetUsagePct(budget, spentTotal)
+  const usageLevel = budgetAlertLevel(usagePct)
 
   return (
     <div>
       <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <h2>수입/지출 관리</h2>
           <span className="badge badge-blue">{doc.number}</span>
+          <BudgetBadge pct={usagePct} size="lg" showLabel />
         </div>
         <select style={{ padding: '8px 12px', border: '1px solid var(--gray-300)', borderRadius: 8, fontSize: 14 }} value={selectedDocId} onChange={e => { setSelectedDocId(e.target.value); navigate(`/expenses/${e.target.value}`, { replace: true }) }}>
           {documents.map(d => <option key={d.id} value={d.id}>{d.number} - {d.workName || '-'}</option>)}
         </select>
+      </div>
+
+      {/* 예산 미니 상태바 */}
+      <div style={{
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12,
+        padding: '10px 14px', marginBottom: 12,
+        border: usageLevel === 'over' ? '1.5px solid #111' : usageLevel === 'warn' ? '1.5px solid #111' : '1px solid #e5e5e5',
+        background: usageLevel === 'over' ? '#111' : usageLevel === 'warn' ? '#f5f5f5' : '#fafafa',
+        color: usageLevel === 'over' ? '#fff' : '#111',
+        borderRadius: 8, fontSize: 13,
+      }}>
+        <strong style={{ fontWeight: 700 }}>
+          {usageLevel === 'over' ? '⚠ 예산 초과' : usageLevel === 'warn' ? '⚠ 예산 근접' : '예산 현황'}
+        </strong>
+        <span>실행가(예산) {fmt(v(budget))}원</span>
+        <span style={{ color: usageLevel === 'over' ? '#e5e5e5' : '#737373' }}>·</span>
+        <span>지출 누적 {fmt(v(spentTotal))}원 (결제확인 {fmt(v(totalExpense))} + 추가지출 {fmt(v(finOutLinked))})</span>
+        <span style={{ marginLeft: 'auto', fontWeight: 700 }}>{usagePct}%</span>
       </div>
 
       {/* VAT 토글 */}
