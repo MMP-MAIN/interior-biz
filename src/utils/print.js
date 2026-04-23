@@ -256,8 +256,11 @@ export function printContractDoc(doc, settings, client) {
       ] }
     }
     if (art.auto === 'payment') {
+      const bankLine = settings.bank
+        ? `${payLines.length + 1}. 대금 지급은 지정 계좌(${settings.bank})로 이체하며, 이체 수수료는 갑이 부담한다.`
+        : `${payLines.length + 1}. 대금 지급은 지정 계좌(___________________________)로 이체하며, 이체 수수료는 갑이 부담한다.`
       return { ...art, clauses: payLines.length > 0
-        ? [...payLines, `${payLines.length + 1}. 대금 지급은 지정 계좌(${settings.bank || '[계좌정보]'})로 이체하며, 이체 수수료는 갑이 부담한다.`]
+        ? [...payLines, bankLine]
         : ['1. 대금 지급 조건은 갑·을 협의 후 별도 정한다.'] }
     }
     if (art.auto === 'warranty') {
