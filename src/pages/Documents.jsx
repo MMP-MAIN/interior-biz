@@ -254,7 +254,8 @@ export default function Documents() {
   const updateItem = (si, ii, field, value) => {
     const newSections = sections.map((sec, i) => {
       if (i !== si) return sec
-      const margin = Number(sec.margin || 0) / 100
+      const marginNum = Number(sec.margin)
+      const margin = (isNaN(marginNum) ? 0 : marginNum) / 100
       return { ...sec, items: sec.items.map((it, j) => {
         if (j !== ii) return it
         const next = { ...it, [field]: value }
@@ -642,12 +643,40 @@ export default function Documents() {
           {sections.map((sec, si) => (
             <div key={si} className="doc-section">
               <div className="section-head">
-                <select value={sec.workType} onChange={e => { const ns = [...sections]; ns[si] = { ...ns[si], workType: e.target.value }; setSections(ns) }}>
+                <select value={sec.workType} onChange={e => {
+                  const newType = e.target.value
+                  const m = Number(sec.margin || 0) / 100
+                  const ns = [...sections]
+                  // 공종 변경 시: 기존 단가 총합을 새 공종 비율로 재분배
+                  ns[si] = { ...ns[si], workType: newType, items: ns[si].items.map(it => {
+                    const exU = (Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0)
+                    const conU = (Number(it.conMat) || 0) + (Number(it.conLab) || 0) + (Number(it.conExp) || 0)
+                    if (exU === 0 && conU === 0) return it
+                    const ex = splitUnit(exU, newType, it.name)
+                    const result = { ...it, exMat: ex.mat, exLab: ex.lab, exExp: ex.exp }
+                    if (autoMargin) {
+                      result.conMat = Math.round(ex.mat * (1 + m))
+                      result.conLab = Math.round(ex.lab * (1 + m))
+                      result.conExp = Math.round(ex.exp * (1 + m))
+                    } else if (conU > 0) {
+                      const co = splitUnit(conU, newType, it.name)
+                      result.conMat = co.mat; result.conLab = co.lab; result.conExp = co.exp
+                    }
+                    return result
+                  }) }
+                  setSections(ns)
+                }}>
                   {WORK_TYPES.map(t => <option key={t}>{t}</option>)}
                 </select>
                 <span style={{ fontSize: 11 }}>마진</span>
                 <input type="number" value={sec.margin} style={{ width: 50 }} onChange={e => {
-                  const newMargin = Number(e.target.value)
+                  const raw = e.target.value
+                  // 빈값이거나 음수면 sections 재계산 스킵 (사용자가 입력 중일 수 있음)
+                  if (raw === '' || raw === '-') {
+                    const ns = [...sections]; ns[si] = { ...ns[si], margin: '' }; setSections(ns); return
+                  }
+                  const newMargin = Number(raw)
+                  if (isNaN(newMargin)) return
                   const m = newMargin / 100
                   const ns = [...sections]
                   ns[si] = { ...ns[si], margin: newMargin, items: autoMargin ? ns[si].items.map(it => ({
