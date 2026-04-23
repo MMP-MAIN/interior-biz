@@ -236,8 +236,57 @@ export function printContractDoc(doc, settings, client) {
   const payDates = [doc.pay1Date || '', doc.pay2Date || '', doc.pay3Date || '', doc.pay4Date || '']
   const w = window.open('', '', 'width=900,height=700')
 
+  // auto 플레이스홀더를 실제 값으로 치환한 조항 생성
+  const vatAmt = Math.round(ct * 0.1)
+  const payLines = payLabels.map((l, i) => {
+    if ((payPcts[i] || 0) === 0) return null
+    const amt = Math.round(ct * (payPcts[i] || 0) / 100)
+    const dt = payDates[i] ? ` (${payDates[i]})` : ''
+    return `${i + 1}. ${l}: 계약금액의 ${payPcts[i]}% = ${amt.toLocaleString()}원${dt}`
+  }).filter(Boolean)
+
+  const processedArticles = CONTRACT_ARTICLES.map(art => {
+    if (art.auto === 'amount') {
+      return { ...art, clauses: [
+        `1. 총 공사대금: 금 ${ct.toLocaleString()}원정 (₩${ct.toLocaleString()}) (VAT 별도)`,
+        `2. 부가가치세(10%): ${vatAmt.toLocaleString()}원 별도`,
+        `3. VAT 포함 총액: ${(ct + vatAmt).toLocaleString()}원`,
+        '4. 상기 금액에는 디자인, 자재, 시공 관리, 감리 비용이 포함되어 있다.',
+        '5. 견적서에 명시되지 않은 항목(별도공사)은 본 공사금액에 포함되지 않으며, 추가 시공 시 별도 정산한다.'
+      ] }
+    }
+    if (art.auto === 'payment') {
+      return { ...art, clauses: payLines.length > 0
+        ? [...payLines, `${payLines.length + 1}. 대금 지급은 지정 계좌(${settings.bank || '[계좌정보]'})로 이체하며, 이체 수수료는 갑이 부담한다.`]
+        : ['1. 대금 지급 조건은 갑·을 협의 후 별도 정한다.'] }
+    }
+    if (art.auto === 'warranty') {
+      const w = doc.warranty || '준공일로부터 1년'
+      const pct = doc.warrantyPct || 0
+      return { ...art, clauses: [
+        `1. 하자보수 기간: ${w}`,
+        `2. 하자보증금: 계약금액의 ${pct}% (${Math.round(ct * pct / 100).toLocaleString()}원) — 하자보수 완료 시 반환한다.`,
+        '3. 하자보수 기간 중 시공 하자 발생 시 을은 통보일로부터 7일 이내 보수에 착수한다.',
+        '4. 하자 신고 시 갑은 사진·영상 등 증빙자료를 첨부하여 서면(문자·이메일 포함)으로 통보한다.',
+        '5. 다음 각 호는 하자보수(A/S) 대상에서 제외한다.',
+        '  가. 갑 또는 제3자의 사용상 부주의로 인한 파손·변형·고장',
+        '  나. 자연 마모, 변색, 건조 수축에 의한 미세 균열',
+        '  다. 색상·무늬·질감의 미세한 차이 (천연 자재 특성 포함)',
+        '  라. 갑이 을의 동의 없이 자체적으로 보수·변경한 부분',
+        '  마. 이사·가구 배치 등 입주 과정에서 발생한 손상',
+        '  바. 결로·누수 등 건물 구조체 하자에 기인한 문제'
+      ] }
+    }
+    if (art.auto === 'special') {
+      const sp = (doc.special || '').trim()
+      if (!sp) return { ...art, clauses: ['별도의 특약사항 없음.'] }
+      return { ...art, clauses: sp.split(/\n+/).map((s, i) => `${i + 1}. ${s.trim()}`) }
+    }
+    return art
+  })
+
   // 16조항 총 절수 기반 동적 스케일 (1페이지 유지)
-  const clauseCount = CONTRACT_ARTICLES.reduce((s, a) => s + (Array.isArray(a.clauses) ? a.clauses.length : 1), 0)
+  const clauseCount = processedArticles.reduce((s, a) => s + (Array.isArray(a.clauses) ? a.clauses.length : 1), 0)
   const specialLen = (doc.special || '').length
   let base = 8    // 본문 pt
   if (clauseCount + specialLen / 40 > 40) base = 7.5
@@ -285,10 +334,8 @@ export function printContractDoc(doc, settings, client) {
     <tr>${payDates.map(dt => `<td class="pay-date">${dt || '-'}</td>`).join('')}</tr>
   </table>
   <div class="articles">
-    ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${(Array.isArray(art.clauses) ? art.clauses : [art]).map(c => `<div class="clause">${typeof c === 'string' ? c : (c.text || '')}</div>`).join('')}</div>`).join('')}
+    ${processedArticles.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${(Array.isArray(art.clauses) ? art.clauses : [art]).map(c => `<div class="clause">${typeof c === 'string' ? c : (c.text || '')}</div>`).join('')}</div>`).join('')}
   </div>
-  ${doc.warranty ? `<div class="extra"><strong>하자보수:</strong> ${doc.warranty} | 하자보증금: ${doc.warrantyPct || 0}%</div>` : ''}
-  ${doc.special ? `<div class="extra"><strong>특약사항:</strong> ${(doc.special || '').replace(/\n/g, ' / ')}</div>` : ''}
   <div class="sign">
     <div class="sign-box"><div class="role">도급인 (갑)</div><div class="name">${client.name || '_______________'} (인)</div></div>
     <div class="sign-box"><div class="role">수급인 (을)</div><div class="name">${settings.company || '_______________'} (인)</div></div>
