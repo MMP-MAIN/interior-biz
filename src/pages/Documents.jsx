@@ -917,10 +917,9 @@ export default function Documents() {
             <div className="form-group"><label>중도금 납부일</label><input type="date" value={form.pay3Date} onChange={e => setForm({ ...form, pay3Date: e.target.value })} /></div>
             <div className="form-group"><label>잔금 납부일</label><input type="date" value={form.pay4Date} onChange={e => setForm({ ...form, pay4Date: e.target.value })} /></div>
           </div>
-          <div className="form-row-3">
+          <div className="form-row">
             <div className="form-group"><label><input type="checkbox" checked={form.vat} onChange={e => setForm({ ...form, vat: e.target.checked })} style={{ marginRight: 8 }} />부가세 포함</label></div>
             <div className="form-group"><label>하자보수 기간</label><input value={form.warranty} onChange={e => setForm({ ...form, warranty: e.target.value })} placeholder="준공일로부터 1년" /></div>
-            <div className="form-group"><label>하자보증금 (%)</label><input type="number" value={form.warrantyPct} onChange={e => setForm({ ...form, warrantyPct: Number(e.target.value) })} /></div>
           </div>
           <div className="form-group"><label>특약사항</label><textarea rows={3} value={form.special} onChange={e => setForm({ ...form, special: e.target.value })} placeholder="특약사항을 입력하세요..." /></div>
           <div className="form-group"><label>비고</label><textarea rows={2} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="추가 메모..." /></div>
