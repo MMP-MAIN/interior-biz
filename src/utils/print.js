@@ -141,20 +141,29 @@ export function printDetailedDoc(doc, settings, client) {
   })
   const grandTotal = grandMat + grandLab + grandExp
 
+  // 행수 기반 동적 스케일 (1페이지 유지)
+  let rowCount = 0
+  ;(doc.sections || []).forEach(sec => { rowCount += 1; sec.items.forEach(it => { const u = (Number(it.conMat)||0)+(Number(it.conLab)||0)+(Number(it.conExp)||0); if (it.name || u > 0) rowCount += 1 }) })
+  let tblFont = 8, tblPad = 3, hFont = 17, titleFont = 14
+  if (rowCount > 22) { tblFont = 7.5; tblPad = 2.5; hFont = 15; titleFont = 13 }
+  if (rowCount > 30) { tblFont = 7;   tblPad = 2;   hFont = 14; titleFont = 12 }
+  if (rowCount > 40) { tblFont = 6.5; tblPad = 1.5; hFont = 13; titleFont = 11 }
+  if (rowCount > 50) { tblFont = 6;   tblPad = 1;   hFont = 12; titleFont = 10 }
+
   w.document.write(`<!DOCTYPE html><html><head>${meta}<title>상세 견적서</title>
   <style>
-  *{box-sizing:border-box;}body{font-family:${fontFamily};padding:10mm;color:#111;font-size:9.5pt;margin:0;}
-  h1{text-align:center;font-size:20pt;font-weight:800;letter-spacing:4px;border-bottom:2.5px solid #111;padding-bottom:8px;margin:0 0 10px;}
-  .info{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px 16px;margin-bottom:8px;font-size:9pt;}.info .label{color:#555;font-weight:600;}
-  .total-box{display:flex;justify-content:space-between;align-items:center;border:1.5px solid #111;border-radius:4px;padding:8px 14px;margin-bottom:10px;font-size:10pt;}.total-box .amt{font-size:15pt;font-weight:800;}
-  table{width:100%;border-collapse:collapse;font-size:8.5pt;}
-  th{background:#333;color:#fff;padding:6px 4px;font-weight:700;text-align:center;border:1px solid #333;font-size:8pt;}
-  td{border:1px solid #ddd;padding:4px 6px;line-height:1.3;}
-  thead th.grp{background:#555;font-size:8.5pt;}
+  *{box-sizing:border-box;}html,body{margin:0;padding:0;}body{font-family:${fontFamily};padding:8mm;color:#111;font-size:${tblFont + 1}pt;}
+  h1{text-align:center;font-size:${hFont}pt;font-weight:800;letter-spacing:3px;border-bottom:2px solid #111;padding-bottom:5px;margin:0 0 6px;}
+  .info{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px 14px;margin-bottom:5px;font-size:${tblFont}pt;}.info .label{color:#555;font-weight:600;}
+  .total-box{display:flex;justify-content:space-between;align-items:center;border:1.2px solid #111;border-radius:3px;padding:5px 12px;margin-bottom:6px;font-size:${tblFont}pt;}.total-box .amt{font-size:${titleFont}pt;font-weight:800;}
+  table{width:100%;border-collapse:collapse;font-size:${tblFont}pt;line-height:1.15;}
+  th{background:#333;color:#fff;padding:${tblPad}px 3px;font-weight:700;text-align:center;border:1px solid #333;font-size:${tblFont}pt;}
+  td{border:1px solid #ddd;padding:${tblPad - 1}px 4px;}
+  thead th.grp{background:#555;}
   .foot{background:#f0f0f0;}
-  .footer{margin-top:12px;padding-top:8px;border-top:1.5px solid #111;display:flex;justify-content:space-between;font-size:9pt;}
-  .company{font-size:12pt;font-weight:700;}
-  @page{margin:8mm;size:A4 landscape;}
+  .footer{margin-top:6px;padding-top:4px;border-top:1px solid #111;display:flex;justify-content:space-between;font-size:${tblFont}pt;}
+  .company{font-size:${titleFont - 2}pt;font-weight:700;}
+  @page{margin:6mm;size:A4 landscape;}
   @media print { body{-webkit-print-color-adjust:exact;print-color-adjust:exact;} tr,td,th{page-break-inside:avoid;} }
   </style></head><body>
   <h1>상 세 견 적 서</h1>
@@ -227,36 +236,64 @@ export function printContractDoc(doc, settings, client) {
   const payDates = [doc.pay1Date || '', doc.pay2Date || '', doc.pay3Date || '', doc.pay4Date || '']
   const w = window.open('', '', 'width=900,height=700')
 
+  // 16조항 총 절수 기반 동적 스케일 (1페이지 유지)
+  const clauseCount = CONTRACT_ARTICLES.reduce((s, a) => s + (Array.isArray(a.clauses) ? a.clauses.length : 1), 0)
+  const specialLen = (doc.special || '').length
+  let base = 8    // 본문 pt
+  if (clauseCount + specialLen / 40 > 40) base = 7.5
+  if (clauseCount + specialLen / 40 > 50) base = 7
+  if (clauseCount + specialLen / 40 > 60) base = 6.5
+
   w.document.write(`<!DOCTYPE html><html><head>${meta}<title>계약서</title>
-  <style>body{font-family:${fontFamily};padding:40px;color:#111;line-height:2;max-width:800px;margin:0 auto;}
-  h1{text-align:center;font-size:28px;letter-spacing:8px;margin-bottom:32px;padding-bottom:16px;border-bottom:3px double #111;}
-  .info{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin-bottom:24px;font-size:14px;}.info .label{color:#555;font-weight:600;}
-  .article{margin-bottom:16px;}.article-title{font-weight:700;margin-bottom:4px;font-size:15px;}
-  .clause{padding-left:20px;margin-bottom:4px;font-size:14px;}
-  @page{margin:20mm;size:A4;}</style></head><body>
+  <style>
+  *{box-sizing:border-box;}html,body{margin:0;padding:0;}
+  body{font-family:${fontFamily};padding:8mm 9mm;color:#111;line-height:1.35;font-size:${base}pt;}
+  h1{text-align:center;font-size:${base + 10}pt;letter-spacing:5px;margin:0 0 6px;padding-bottom:5px;border-bottom:2px double #111;font-weight:800;}
+  .info{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px 14px;margin-bottom:6px;font-size:${base}pt;}.info .label{color:#555;font-weight:600;}
+  .pay-title{font-weight:700;font-size:${base + 1}pt;margin:4px 0 3px;}
+  .pay-table{width:100%;border-collapse:collapse;margin-bottom:6px;}
+  .pay-table th{border:1px solid #ccc;padding:3px 4px;background:#f5f5f5;font-size:${base}pt;}
+  .pay-table td{border:1px solid #ccc;padding:3px 4px;text-align:center;}
+  .pay-amt{font-size:${base + 2}pt;font-weight:700;}
+  .pay-date{font-size:${base - 1}pt;color:#666;}
+  .articles{column-count:2;column-gap:8mm;column-rule:1px solid #eee;margin-top:4px;}
+  .article{break-inside:avoid;margin-bottom:4px;}
+  .article-title{font-weight:700;font-size:${base}pt;margin-bottom:1px;}
+  .clause{padding-left:10px;font-size:${base}pt;line-height:1.3;margin-bottom:1px;}
+  .extra{margin:4px 0;padding:4px 8px;background:#f9f9f9;border:1px solid #eee;border-radius:3px;font-size:${base}pt;line-height:1.3;}
+  .sign{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:6px;}
+  .sign-box{text-align:center;padding:6px;border:1px solid #999;border-radius:3px;}
+  .sign-box .role{font-size:${base - 1}pt;color:#666;margin-bottom:6px;}
+  .sign-box .name{border-top:1px solid #999;padding-top:4px;font-size:${base}pt;}
+  .company-footer{margin-top:4px;text-align:center;font-size:${base - 1}pt;color:#666;}
+  @page{margin:6mm 7mm;size:A4;}
+  @media print { body{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .article,.sign-box{page-break-inside:avoid;} }
+  </style></head><body>
   <h1>공 사 계 약 서</h1>
   <div class="info">
     <div><span class="label">공사명:</span> ${doc.workName || '-'}</div>
-    <div><span class="label">계약일:</span> ${doc.date || '-'}</div>
     <div><span class="label">현장:</span> ${doc.workLocation || '-'}</div>
     <div><span class="label">면적:</span> ${doc.area || '-'}</div>
+    <div><span class="label">계약일:</span> ${doc.date || '-'}</div>
     <div><span class="label">공사기간:</span> ${doc.startDate || doc.period?.startDate || '-'} ~ ${doc.endDate || doc.period?.endDate || '-'}</div>
     <div><span class="label">계약금액:</span> <strong>${ct.toLocaleString()}원</strong> (VAT 별도)</div>
   </div>
-  <div style="font-weight:700;font-size:15px;margin:24px 0 12px;">대금 납부 조건</div>
-  <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
-    <tr>${payLabels.map((l, i) => `<th style="border:1px solid #ccc;padding:10px;background:#f5f5f5;font-size:13px;">${l} (${payPcts[i]}%)</th>`).join('')}</tr>
-    <tr>${payPcts.map(p => `<td style="border:1px solid #ccc;padding:10px;text-align:center;font-size:16px;font-weight:700;">${Math.round(ct * p / 100).toLocaleString()}원</td>`).join('')}</tr>
-    <tr>${payDates.map(dt => `<td style="border:1px solid #ccc;padding:6px;text-align:center;font-size:11px;color:#888;">${dt || '-'}</td>`).join('')}</tr>
+  <div class="pay-title">대금 납부 조건</div>
+  <table class="pay-table">
+    <tr>${payLabels.map((l, i) => `<th>${l} (${payPcts[i]}%)</th>`).join('')}</tr>
+    <tr>${payPcts.map(p => `<td class="pay-amt">${Math.round(ct * p / 100).toLocaleString()}원</td>`).join('')}</tr>
+    <tr>${payDates.map(dt => `<td class="pay-date">${dt || '-'}</td>`).join('')}</tr>
   </table>
-  ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${art.clauses.map(c => `<div class="clause">${c}</div>`).join('')}</div>`).join('')}
-  ${doc.warranty ? `<div style="margin:16px 0;padding:12px 16px;background:#f9f9f9;border-radius:8px;font-size:14px;line-height:1.6;"><strong>하자보수:</strong> ${doc.warranty} | 하자보증금: ${doc.warrantyPct || 0}%</div>` : ''}
-  ${doc.special ? `<div style="margin:12px 0;padding:12px 16px;background:#fffbeb;border-radius:8px;font-size:14px;line-height:1.6;"><strong>특약사항:</strong><br>${(doc.special || '').replace(/\n/g, '<br>')}</div>` : ''}
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;">
-    <div style="text-align:center;padding:20px;border:1px solid #ccc;border-radius:8px;"><div style="font-size:12px;color:#888;margin-bottom:16px;">도급인 (갑)</div><div style="border-top:1px solid #999;padding-top:8px;">${client.name || '_______________'} (인)</div></div>
-    <div style="text-align:center;padding:20px;border:1px solid #ccc;border-radius:8px;"><div style="font-size:12px;color:#888;margin-bottom:16px;">수급인 (을)</div><div style="border-top:1px solid #999;padding-top:8px;">${settings.company || '_______________'} (인)</div></div>
+  <div class="articles">
+    ${CONTRACT_ARTICLES.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${(Array.isArray(art.clauses) ? art.clauses : [art]).map(c => `<div class="clause">${typeof c === 'string' ? c : (c.text || '')}</div>`).join('')}</div>`).join('')}
   </div>
-  <div style="margin-top:32px;text-align:center;font-size:12px;color:#888;border-top:1px solid #ddd;padding-top:16px;">${settings.company || ''} | ${settings.phone || ''}</div>
+  ${doc.warranty ? `<div class="extra"><strong>하자보수:</strong> ${doc.warranty} | 하자보증금: ${doc.warrantyPct || 0}%</div>` : ''}
+  ${doc.special ? `<div class="extra"><strong>특약사항:</strong> ${(doc.special || '').replace(/\n/g, ' / ')}</div>` : ''}
+  <div class="sign">
+    <div class="sign-box"><div class="role">도급인 (갑)</div><div class="name">${client.name || '_______________'} (인)</div></div>
+    <div class="sign-box"><div class="role">수급인 (을)</div><div class="name">${settings.company || '_______________'} (인)</div></div>
+  </div>
+  <div class="company-footer">${settings.company || ''} | ${settings.phone || ''}</div>
   </body></html>`)
   w.document.close()
   setTimeout(() => w.print(), 300)
