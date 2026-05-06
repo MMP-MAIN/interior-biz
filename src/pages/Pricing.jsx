@@ -1,7 +1,9 @@
 import { useState, useMemo } from 'react'
+import { useToast } from '../contexts/ToastContext'
 import { APT_PRICING, SCOPE_PRICING, TRADE_PRICING, COMMERCIAL_PRICING, CONSULT_TIPS } from '../constants/pricing'
 import { MARKET_DATA } from '../constants/market'
 import { QUICK_ITEMS } from '../constants/quickItems'
+import { CATALOG, CATALOG_CATEGORIES } from '../constants/catalog'
 
 const MATERIAL_CATS = [
   { key: 'all',   label: '전체' },
@@ -18,11 +20,14 @@ const MATERIAL_CATS = [
 ]
 
 export default function Pricing() {
+  const { showToast } = useToast()
+  const showCopyToast = (msg) => showToast(msg, 'success')
   const [tab, setTab] = useState('apt')
   const [pyeong, setPyeong] = useState(32)
   const [comPyeong, setComPyeong] = useState(20)
   const [comBizIdx, setComBizIdx] = useState(0)
   const [matCat, setMatCat] = useState('all')
+  const [catCat, setCatCat] = useState('all')   // 자재 카탈로그 카테고리
   const [laborType, setLaborType] = useState('real') // 'official' or 'real'
   const [search, setSearch] = useState('')
 
@@ -60,6 +65,7 @@ export default function Pricing() {
         <button className={`tab-btn${tab === 'scope' ? ' active' : ''}`} onClick={() => setTab('scope')}>공사 범위별</button>
         <button className={`tab-btn${tab === 'trade' ? ' active' : ''}`} onClick={() => setTab('trade')}>공종별</button>
         <button className={`tab-btn${tab === 'commercial' ? ' active' : ''}`} onClick={() => setTab('commercial')}>상가·업종별</button>
+        <button className={`tab-btn${tab === 'catalog' ? ' active' : ''}`} onClick={() => setTab('catalog')}>📦 자재 카탈로그</button>
         <button className={`tab-btn${tab === 'quick' ? ' active' : ''}`} onClick={() => setTab('quick')}>품목 시세 DB</button>
         <button className={`tab-btn${tab === 'material' ? ' active' : ''}`} onClick={() => setTab('material')}>재료 시세</button>
         <button className={`tab-btn${tab === 'labor' ? ' active' : ''}`} onClick={() => setTab('labor')}>인건비 시세</button>
@@ -313,6 +319,94 @@ export default function Pricing() {
           </div>
         </>
       )}
+
+      {/* 자재 카탈로그 — 브랜드/모델/공급가/소비자가 */}
+      {tab === 'catalog' && (() => {
+        const filtered = CATALOG.filter(item => {
+          if (catCat !== 'all' && item.cat !== catCat) return false
+          if (search) {
+            const q = search.toLowerCase()
+            return (item.brand + ' ' + item.product + ' ' + item.spec + ' ' + (item.note || '')).toLowerCase().includes(q)
+          }
+          return true
+        })
+        return (
+          <>
+            <div style={{ marginBottom: 12, padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8, fontSize: 12, color: '#444' }}>
+              💡 인테리어 업계에서 자주 사용하는 <strong>{CATALOG.length}+ 자재</strong>의 브랜드·모델·공급가·소비자가입니다. 견적 작성 시 "복사" 버튼으로 품명·규격을 즉시 복사하세요. 가격은 2025-2026 시장가 추정 (지역·거래량 따라 ±20%).
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+              {CATALOG_CATEGORIES.map(c => (
+                <button key={c.key} onClick={() => setCatCat(c.key)}
+                  style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #d4d4d4', background: catCat === c.key ? '#111' : '#fff', color: catCat === c.key ? '#fff' : '#333', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <input type="text" placeholder="브랜드·제품명·규격 검색 (예: LX, 강마루, 600x600)..." value={search} onChange={e => setSearch(e.target.value)}
+                style={{ width: 360, padding: '8px 12px', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 14 }} />
+            </div>
+            <div className="card">
+              <div className="card-header">
+                <h3>자재 카탈로그 · {filtered.length}건 / 전체 {CATALOG.length}</h3>
+                <span style={{ fontSize: 11, color: '#888' }}>한국 인테리어 업계 표준 자재</span>
+              </div>
+              <div className="card-body" style={{ overflowX: 'auto' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th style={{ width: 70 }}>분류</th>
+                      <th style={{ width: 110 }}>브랜드</th>
+                      <th>제품명</th>
+                      <th>규격</th>
+                      <th style={{ width: 50, textAlign: 'center' }}>단위</th>
+                      <th style={{ width: 90, textAlign: 'right' }}>공급가</th>
+                      <th style={{ width: 90, textAlign: 'right' }}>소비자가</th>
+                      <th style={{ width: 70, textAlign: 'right' }}>마진율</th>
+                      <th style={{ width: 80 }}>비고</th>
+                      <th style={{ width: 70 }}>복사</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.length === 0 ? (
+                      <tr><td colSpan={10} style={{ textAlign: 'center', padding: 30, color: '#888' }}>검색 결과 없음</td></tr>
+                    ) : filtered.map((item, i) => {
+                      const margin = item.consumer > 0 && item.supply > 0 ? Math.round((item.consumer - item.supply) / item.supply * 100) : 0
+                      const copyText = `${item.brand} ${item.product} ${item.spec}`
+                      return (
+                        <tr key={i}>
+                          <td style={{ fontSize: 11, color: '#666' }}>{item.cat}</td>
+                          <td style={{ fontWeight: 600, fontSize: 12 }}>{item.brand}</td>
+                          <td><strong>{item.product}</strong></td>
+                          <td style={{ fontSize: 11, color: '#555' }}>{item.spec}</td>
+                          <td style={{ fontSize: 12, textAlign: 'center' }}>{item.unit}</td>
+                          <td style={{ textAlign: 'right', fontSize: 12, color: '#555' }}>{fmt(item.supply)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(item.consumer)}</td>
+                          <td style={{ textAlign: 'right', fontSize: 11, color: margin >= 50 ? '#111' : '#666' }}>+{margin}%</td>
+                          <td style={{ fontSize: 10, color: '#666' }}>{item.note}</td>
+                          <td>
+                            <button onClick={() => {
+                              if (navigator.clipboard) {
+                                navigator.clipboard.writeText(copyText)
+                                showCopyToast(`복사됨: ${item.brand} ${item.product}`)
+                              }
+                            }} style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #d4d4d4', borderRadius: 4, background: '#fff', cursor: 'pointer' }}>📋 복사</button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div style={{ marginTop: 12, padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8, fontSize: 11, color: '#666', lineHeight: 1.7 }}>
+              📋 <strong>복사 사용법</strong>: "복사" 버튼을 누르면 "브랜드 + 제품명 + 규격"이 클립보드에 복사됩니다. 견적 작성 페이지의 <strong>규격</strong> 필드에 붙여넣으면 됩니다.<br />
+              💰 <strong>가격 참고</strong>: 공급가(B2B 도매가) vs 소비자가(시공·부자재·마진 포함). 마진율은 평균치이며, 실제 거래는 협상에 따라 다릅니다.
+            </div>
+          </>
+        )
+      })()}
 
       {/* 품목 시세 DB - 대화형 입력에 쓰이는 내장 품목 */}
       {tab === 'quick' && (() => {
