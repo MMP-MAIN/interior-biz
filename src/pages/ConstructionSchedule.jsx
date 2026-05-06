@@ -164,6 +164,57 @@ export default function ConstructionSchedule() {
     return arr
   }, [chartRange])
 
+  // 월/주 헤더 그룹 (다층 헤더용)
+  const monthHeaders = useMemo(() => {
+    if (!dateColumns.length) return []
+    const groups = []
+    let cur = null
+    dateColumns.forEach(d => {
+      const key = `${d.getFullYear()}-${d.getMonth()}`
+      if (!cur || cur.key !== key) {
+        cur = { key, label: `${d.getFullYear()}년 ${d.getMonth() + 1}월`, span: 1 }
+        groups.push(cur)
+      } else cur.span++
+    })
+    return groups
+  }, [dateColumns])
+
+  const weekHeaders = useMemo(() => {
+    if (!dateColumns.length) return []
+    const groups = []
+    let cur = null
+    dateColumns.forEach(d => {
+      // 주차 = 해당 날짜가 속한 ISO 주 (월요일 시작 근사)
+      const tmp = new Date(d)
+      tmp.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+      const key = isoDate(tmp)
+      if (!cur || cur.key !== key) {
+        cur = { key, label: `${tmp.getMonth() + 1}/${tmp.getDate()}~`, span: 1 }
+        groups.push(cur)
+      } else cur.span++
+    })
+    return groups
+  }, [dateColumns])
+
+  // 통계 (총공기/진행률/잔여일/지연일)
+  const todayDate = (() => { const d = new Date(); d.setHours(0,0,0,0); return d })()
+  const overallProgress = useMemo(() => {
+    if (phases.length === 0) return 0
+    const totalDur = phases.reduce((s, p) => s + (Number(p.duration) || 1), 0)
+    const weighted = phases.reduce((s, p) => s + ((Number(p.progress) || 0) * (Number(p.duration) || 1)), 0)
+    return Math.round(weighted / totalDur)
+  }, [phases])
+  const remainingDays = (() => {
+    if (!chartRange) return 0
+    if (todayDate > chartRange.max) return 0
+    if (todayDate < chartRange.min) return chartRange.total
+    return Math.max(0, Math.round((chartRange.max - todayDate) / dayMs) + 1)
+  })()
+  const delayCount = phases.filter(p => {
+    const pe = parseDate(p.endDate)
+    return pe && todayDate > pe && (Number(p.progress) || 0) < 100
+  }).length
+
   const totalDays = phases.reduce((s, p) => s + (p.duration || 0), 0)
   const projectName = (pid) => (projects.find(p => p.id === pid) || {}).name || '-'
 
@@ -343,26 +394,78 @@ export default function ConstructionSchedule() {
         </div>
       </div>
 
+      {/* 통계 카드 — 한눈에 진행 상태 */}
+      {phases.length > 0 && chartRange && (
+        <div className="stat-grid" style={{ marginBottom: 16 }}>
+          <div className="stat-card">
+            <div className="label">총 공기</div>
+            <div className="value">{chartRange.total}일</div>
+            <div className="sub">{chartRange.min.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} ~ {chartRange.max.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}</div>
+          </div>
+          <div className="stat-card">
+            <div className="label">진행률</div>
+            <div className="value">{overallProgress}%</div>
+            <div className="sub">공정 {phases.length}개 가중평균</div>
+          </div>
+          <div className="stat-card">
+            <div className="label">잔여 일수</div>
+            <div className="value">{remainingDays}일</div>
+            <div className="sub">{remainingDays === 0 ? '준공일 도래' : todayDate < chartRange.min ? '착공 전' : '진행 중'}</div>
+          </div>
+          <div className="stat-card" style={delayCount > 0 ? { borderColor: '#111', borderWidth: 2 } : {}}>
+            <div className="label">지연 공정</div>
+            <div className="value">{delayCount}건</div>
+            <div className="sub">{delayCount > 0 ? '⚠ 종료일 경과 미완료' : '✓ 일정대로 진행'}</div>
+          </div>
+        </div>
+      )}
+
       {/* 간트 차트 */}
       {phases.length > 0 && chartRange && (
         <div className="card">
           <div className="card-header">
-            <h3>📊 간트 차트</h3>
-            <span style={{ fontSize: 11, color: '#888' }}>{chartRange.min.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} ~ {chartRange.max.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} · {chartRange.total}일</span>
+            <h3>📊 공정 간트 차트</h3>
+            <span style={{ fontSize: 11, color: '#888' }}>좌우 스크롤 가능 · 진행률 채움 표시</span>
           </div>
-          <div className="card-body" style={{ overflowX: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', minWidth: '100%', fontSize: 11 }}>
+          <div className="card-body" style={{ overflowX: 'auto', padding: 0 }}>
+            <table style={{ borderCollapse: 'collapse', minWidth: '100%', fontSize: 11, background: '#fff' }}>
               <thead>
+                {/* 1단: 월 */}
                 <tr>
-                  <th style={{ position: 'sticky', left: 0, background: '#fff', zIndex: 2, border: '1px solid #ccc', padding: '4px 8px', minWidth: 160, textAlign: 'left' }}>공정</th>
+                  <th rowSpan={3} style={{ position: 'sticky', left: 0, background: '#111', color: '#fff', zIndex: 3, border: '1px solid #111', padding: '6px 10px', minWidth: 180, textAlign: 'left' }}>
+                    공정명
+                  </th>
+                  <th rowSpan={3} style={{ position: 'sticky', left: 180, background: '#111', color: '#fff', zIndex: 3, border: '1px solid #111', padding: '6px 8px', minWidth: 70, textAlign: 'center' }}>
+                    기간
+                  </th>
+                  <th rowSpan={3} style={{ position: 'sticky', left: 250, background: '#111', color: '#fff', zIndex: 3, border: '1px solid #111', padding: '6px 8px', minWidth: 60, textAlign: 'center' }}>
+                    진척
+                  </th>
+                  {monthHeaders.map((m, i) => (
+                    <th key={i} colSpan={m.span} style={{ border: '1px solid #ccc', padding: '4px', background: '#f5f5f5', fontWeight: 700, fontSize: 11, textAlign: 'center' }}>
+                      {m.label}
+                    </th>
+                  ))}
+                </tr>
+                {/* 2단: 주 */}
+                <tr>
+                  {weekHeaders.map((w, i) => (
+                    <th key={i} colSpan={w.span} style={{ border: '1px solid #ddd', padding: '2px', background: '#fafafa', fontSize: 9, color: '#666', fontWeight: 600, textAlign: 'center' }}>
+                      {w.label}
+                    </th>
+                  ))}
+                </tr>
+                {/* 3단: 일 */}
+                <tr>
                   {dateColumns.map((d, i) => {
                     const day = d.getDay()
-                    const bg = day === 0 ? '#f5f5f5' : '#fff'
-                    const today = isoDate(new Date())
-                    const isToday = isoDate(d) === today
+                    const isToday = isoDate(d) === isoDate(new Date())
+                    const isSat = day === 6, isSun = day === 0
+                    const bg = isToday ? '#111' : isSun ? '#eee' : isSat ? '#f5f5f5' : '#fff'
+                    const color = isToday ? '#fff' : isSun ? '#888' : isSat ? '#666' : '#111'
                     return (
-                      <th key={i} style={{ border: '1px solid #ccc', padding: '2px 3px', minWidth: 22, textAlign: 'center', fontSize: 9, background: isToday ? '#111' : bg, color: isToday ? '#fff' : (day === 0 ? '#999' : '#111') }}>
-                        <div style={{ fontWeight: 700 }}>{d.getMonth() + 1}/{d.getDate()}</div>
+                      <th key={i} style={{ border: '1px solid #ddd', padding: '2px 1px', minWidth: 22, textAlign: 'center', fontSize: 9, background: bg, color, fontWeight: isToday ? 800 : 600 }}>
+                        <div>{d.getDate()}</div>
                         <div style={{ fontSize: 8, opacity: 0.7 }}>{['일','월','화','수','목','금','토'][day]}</div>
                       </th>
                     )
@@ -373,25 +476,47 @@ export default function ConstructionSchedule() {
                 {phases.map((p, i) => {
                   const ps = parseDate(p.startDate)
                   const pe = parseDate(p.endDate)
+                  const prog = Number(p.progress) || 0
+                  const isDelayed = pe && todayDate > pe && prog < 100
+                  // 막대 시작/끝 인덱스 계산
+                  const startIdx = ps ? Math.max(0, Math.round((ps - chartRange.min) / dayMs)) : -1
+                  const endIdx = pe ? Math.min(dateColumns.length - 1, Math.round((pe - chartRange.min) / dayMs)) : -1
                   return (
                     <tr key={p.id}>
-                      <td style={{ position: 'sticky', left: 0, background: '#fff', zIndex: 1, border: '1px solid #ddd', padding: '4px 8px', fontWeight: 600 }}>
-                        {i + 1}. {p.name}
-                        {p.progress > 0 && <span style={{ fontSize: 10, color: '#666', marginLeft: 4 }}>({p.progress}%)</span>}
+                      <td style={{ position: 'sticky', left: 0, background: '#fff', zIndex: 2, border: '1px solid #ddd', padding: '6px 10px', fontWeight: 600, fontSize: 12 }}>
+                        <span style={{ display: 'inline-block', width: 18, height: 18, lineHeight: '18px', textAlign: 'center', background: '#111', color: '#fff', borderRadius: 4, fontSize: 10, marginRight: 6, fontWeight: 700 }}>{i + 1}</span>
+                        {p.name}
+                        {isDelayed && <span style={{ marginLeft: 6, fontSize: 10, color: '#fff', background: '#111', padding: '1px 6px', borderRadius: 3 }}>지연</span>}
+                      </td>
+                      <td style={{ position: 'sticky', left: 180, background: '#fff', zIndex: 2, border: '1px solid #ddd', padding: '4px 6px', textAlign: 'center', fontSize: 11, color: '#555' }}>
+                        {p.duration}일
+                      </td>
+                      <td style={{ position: 'sticky', left: 250, background: '#fff', zIndex: 2, border: '1px solid #ddd', padding: '4px 6px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: prog === 100 ? '#111' : prog > 0 ? '#555' : '#999' }}>
+                        {prog}%
                       </td>
                       {dateColumns.map((d, j) => {
-                        const inRange = ps && pe && d >= ps && d <= pe
+                        const inRange = startIdx >= 0 && endIdx >= 0 && j >= startIdx && j <= endIdx
                         const day = d.getDay()
                         const isToday = isoDate(d) === isoDate(new Date())
+                        const isSat = day === 6, isSun = day === 0
                         let bg = '#fff'
-                        if (day === 0) bg = '#fafafa'
+                        if (isSun) bg = '#fafafa'
+                        else if (isSat) bg = '#fcfcfc'
+                        // 막대 위치별 진행률 채움 계산
                         if (inRange) {
-                          // 진행률 따라 색 농도
-                          const prog = (p.progress || 0) / 100
-                          bg = prog >= 1 ? '#111' : prog > 0 ? '#555' : '#888'
+                          const totalCells = endIdx - startIdx + 1
+                          const cellPosition = j - startIdx
+                          const filledCells = Math.round(totalCells * prog / 100)
+                          const isFilled = cellPosition < filledCells
+                          bg = isFilled ? '#111' : '#888'
                         }
                         return (
-                          <td key={j} style={{ border: '1px solid #ddd', height: 28, padding: 0, background: bg, borderLeftWidth: isToday ? 2 : 1, borderLeftColor: isToday ? '#111' : '#ddd' }}></td>
+                          <td key={j} style={{
+                            border: '1px solid #eee',
+                            height: 32, padding: 0, background: bg,
+                            borderLeft: isToday ? '2px solid #111' : '1px solid #eee',
+                            borderRight: isToday ? '2px solid #111' : '1px solid #eee',
+                          }}></td>
                         )
                       })}
                     </tr>
@@ -399,11 +524,13 @@ export default function ConstructionSchedule() {
                 })}
               </tbody>
             </table>
-            <div style={{ marginTop: 10, display: 'flex', gap: 12, fontSize: 11, color: '#666', flexWrap: 'wrap' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 14, height: 14, background: '#888', display: 'inline-block' }}></span> 예정</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 14, height: 14, background: '#555', display: 'inline-block' }}></span> 진행 중</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 14, height: 14, background: '#111', display: 'inline-block' }}></span> 완료</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 14, height: 14, background: '#fafafa', border: '1px solid #ccc', display: 'inline-block' }}></span> 일요일</span>
+            <div style={{ padding: 12, borderTop: '1px solid #e5e5e5', display: 'flex', gap: 16, fontSize: 11, color: '#555', flexWrap: 'wrap' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 16, height: 14, background: '#888', display: 'inline-block', borderRadius: 2 }}></span> 예정 (미진행)</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 16, height: 14, background: 'linear-gradient(to right, #111 60%, #888 60%)', display: 'inline-block', borderRadius: 2 }}></span> 진행 중 (채움 = 진척률)</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 16, height: 14, background: '#111', display: 'inline-block', borderRadius: 2 }}></span> 완료 (100%)</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 16, height: 14, background: '#fafafa', border: '1px solid #ddd', display: 'inline-block', borderRadius: 2 }}></span> 일요일</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 2, height: 14, background: '#111', display: 'inline-block' }}></span> 오늘</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}><span style={{ background: '#111', color: '#fff', padding: '1px 6px', borderRadius: 3, fontSize: 10 }}>지연</span> 종료일 경과·미완료</span>
             </div>
           </div>
         </div>

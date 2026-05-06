@@ -87,9 +87,10 @@ export default function Projects() {
     showToast(`프로젝트 ${editId ? '수정' : '생성'} 완료`)
   }
 
-  // 프로젝트 삭제 시 연관 데이터(견적서/일정/공정/재무/지출) cascade 정리
+  // 프로젝트 삭제 시 연관 데이터(견적서/CM/일정/공정/재무/지출) cascade 정리
   const cascadeDeleteProjects = (pidList) => {
     const docs = get('documents') || []
+    const cmDocs = get('cmContracts') || []
     const schs = get('schedules') || []
     const cs = get('constructionSchedules') || []
     const fins = get('finances') || []
@@ -98,12 +99,13 @@ export default function Projects() {
     const removedDocIds = docs.filter(d => pidList.includes(d.projectId)).map(d => d.id)
     set('projects', projects.filter(p => !pidList.includes(p.id)))
     set('documents', docs.filter(d => !pidList.includes(d.projectId)))
+    set('cmContracts', cmDocs.filter(d => !pidList.includes(d.projectId)))
     set('schedules', schs.filter(s => !pidList.includes(s.projectId)))
     set('constructionSchedules', cs.filter(s => !pidList.includes(s.projectId)))
     set('finances', fins.filter(f => !pidList.includes(f.projectId)))
     set('docExpenses', dx.filter(x => !removedDocIds.includes(x.docId)))
     set('docIncomes', di.filter(x => !removedDocIds.includes(x.docId)))
-    return { docs: removedDocIds.length }
+    return { docs: removedDocIds.length, cm: cmDocs.filter(d => pidList.includes(d.projectId)).length }
   }
 
   const deleteProject = (id) => {
