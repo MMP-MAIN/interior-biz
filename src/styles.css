@@ -82,6 +82,8 @@ tr:hover td{background:var(--gray-50);}
 .tbl-input-num::-webkit-outer-spin-button,.tbl-input-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 .qs-stepper-mobile{display:none;}
 .qs-stepper-desktop{display:flex;}
+/* 견적서 데스크톱 기본: 모바일 전용 요소 숨김 */
+.doc-mobile-summary,.doc-mobile-bottombar{display:none;}
 .doc-section table{width:100%;table-layout:fixed;border-collapse:collapse;}
 .doc-section table th,.doc-section table td{padding:3px 2px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .doc-section table th{font-size:10px;color:var(--gray-600);font-weight:600;text-align:center;border-bottom:2px solid var(--gray-300);padding-bottom:4px;}
@@ -247,6 +249,23 @@ img,svg,video{max-width:100%;height:auto;}
   /* QuickStart wizard mobile */
   .qs-stepper-desktop{display:none !important;}
   .qs-stepper-mobile{display:block !important;}
+  /* 견적서 작성 모바일 — 상단 요약 카드 표시, 헤더 출력 버튼 숨김 */
+  .doc-mobile-summary{display:block !important;}
+  .doc-print-bar{display:none !important;}
+  .doc-edit-wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px)) !important;}
+  /* 하단 sticky 합계 바 */
+  .doc-mobile-bottombar{
+    display:block !important;
+    position:fixed;left:0;right:0;bottom:0;z-index:50;
+    background:#111;color:#fff;
+    padding:10px 14px env(safe-area-inset-bottom,10px);
+    box-shadow:0 -4px 12px rgba(0,0,0,0.12);
+  }
+  /* 견적 작성 페이지 카드 좀더 컴팩트하게 */
+  .doc-edit-wrap .card-header{padding:10px 12px;}
+  .doc-edit-wrap .card-body{padding:12px;}
+  /* 합계 3카드는 모바일에서 1열 */
+  .doc-edit-wrap .form-row,.doc-edit-wrap .form-row-3,.doc-edit-wrap .form-row-4{grid-template-columns:1fr !important;gap:10px;}
   .qs-nav{
     position:fixed !important;left:0;right:0;bottom:0;
     background:#fff;border-top:1px solid #e5e5e5;

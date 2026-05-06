@@ -374,15 +374,37 @@ export default function Documents() {
   const printDetailed = () => printDetailedDoc(buildCurrentDoc(), getSettings() || {}, clients.find(c => c.id === form.clientId) || {})
   const printEstimate = () => printEstimateDoc(buildCurrentDoc(), getSettings() || {}, clients.find(c => c.id === form.clientId) || {})
 
+  // 모바일 출력 시트 표시 상태
+  const [showPrintSheet, setShowPrintSheet] = useState(false)
+  const marginAmount = conTotal - exTotal
+  const marginPct = exTotal > 0 ? Math.round(marginAmount / exTotal * 100) : 0
+
   return (
-    <div>
+    <div className="doc-edit-wrap">
       <div className="page-header">
         <h2>견적 작성</h2>
-        <div className="btn-group">
+        <div className="btn-group doc-print-bar">
           <button className="btn btn-primary" onClick={printEstimate} title="고객 제출용 1페이지 견적서 (총액 + 결제조건 + 항목 요약)">&#128424; 견적서</button>
           <button className="btn btn-outline" onClick={printDetailed} title="공정별 재료/노무/경비 분리 내역서 (가로 A4, 상세 항목)">&#128203; 상세견적</button>
           <button className="btn btn-outline" onClick={printContract} title="공사계약서 16조 자동 생성 (금액·결제·하자보수 자동 채움)">&#128220; 계약서</button>
           <button className="btn btn-outline" onClick={clearForm}>&#128260; 새 문서</button>
+        </div>
+      </div>
+
+      {/* 📱 모바일 전용 상단 요약 카드 — 한눈에 견적 상태 파악 */}
+      <div className="doc-mobile-summary" style={{ display: 'none' }}>
+        <div style={{ background: '#111', color: '#fff', padding: '14px 16px', borderRadius: 12, marginBottom: 12 }}>
+          <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 4 }}>
+            {form.workName || '공사명을 입력하세요'} {form.area && `· ${form.area}`}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
+            <span style={{ fontSize: 12, opacity: 0.85 }}>고객 견적가</span>
+            <span style={{ fontSize: 24, fontWeight: 800 }}>{fmt(conTotal)}원</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11, opacity: 0.85 }}>
+            <div>실행: <strong style={{ fontWeight: 700 }}>{fmt(exTotal)}</strong></div>
+            <div style={{ textAlign: 'right' }}>마진: <strong style={{ fontWeight: 700 }}>{fmt(marginAmount)}</strong> ({marginPct}%)</div>
+          </div>
         </div>
       </div>
 
@@ -974,6 +996,51 @@ export default function Documents() {
       <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 20, marginBottom: 40 }}>
         <button className="btn btn-primary" onClick={save} style={{ padding: '16px 48px', fontSize: 16 }}>&#128190; 문서 저장</button>
       </div>
+
+      {/* 📱 모바일 하단 sticky 합계 + 액션 바 */}
+      <div className="doc-mobile-bottombar" style={{ display: 'none' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 10, color: '#aaa', textTransform: 'uppercase' }}>견적가</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fmt(conTotal)}원</div>
+            <div style={{ fontSize: 10, color: '#aaa' }}>실행 {fmt(exTotal)} · 마진 {marginPct}%</div>
+          </div>
+          <button className="btn btn-primary" onClick={save} style={{ background: '#fff', color: '#111', minHeight: 48, padding: '10px 18px' }}>저장</button>
+          <button className="btn btn-primary" onClick={() => setShowPrintSheet(true)} style={{ minHeight: 48, padding: '10px 14px' }}>🖨 출력</button>
+        </div>
+      </div>
+
+      {/* 모바일 출력 시트 (바텀 시트) */}
+      {showPrintSheet && (
+        <div onClick={() => setShowPrintSheet(false)} style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200,
+          display: 'flex', alignItems: 'flex-end'
+        }}>
+          <div onClick={e => e.stopPropagation()} style={{
+            background: '#fff', borderRadius: '16px 16px 0 0', padding: '20px 16px env(safe-area-inset-bottom, 20px)',
+            width: '100%', boxShadow: '0 -8px 24px rgba(0,0,0,0.15)'
+          }}>
+            <div style={{ width: 40, height: 4, background: '#ddd', borderRadius: 2, margin: '0 auto 14px' }}></div>
+            <div style={{ fontWeight: 700, marginBottom: 12, fontSize: 16 }}>출력 종류 선택</div>
+            <button onClick={() => { printEstimate(); setShowPrintSheet(false) }}
+              style={{ width: '100%', padding: '14px', background: '#111', color: '#fff', border: 'none', borderRadius: 8, fontSize: 15, fontWeight: 600, marginBottom: 8, cursor: 'pointer' }}>
+              📄 견적서 (고객 제출용 1페이지)
+            </button>
+            <button onClick={() => { printDetailed(); setShowPrintSheet(false) }}
+              style={{ width: '100%', padding: '14px', background: '#fff', color: '#111', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 15, fontWeight: 600, marginBottom: 8, cursor: 'pointer' }}>
+              📋 상세 견적서 (공정별 재료/노무/경비)
+            </button>
+            <button onClick={() => { printContract(); setShowPrintSheet(false) }}
+              style={{ width: '100%', padding: '14px', background: '#fff', color: '#111', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 15, fontWeight: 600, marginBottom: 8, cursor: 'pointer' }}>
+              📜 공사 계약서 (16조 자동)
+            </button>
+            <button onClick={() => setShowPrintSheet(false)}
+              style={{ width: '100%', padding: '12px', background: 'transparent', color: '#666', border: 'none', fontSize: 14, cursor: 'pointer' }}>
+              취소
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
