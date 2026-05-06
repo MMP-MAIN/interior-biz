@@ -29,7 +29,6 @@ export default function CMFee() {
     date: today(), startDate: '', endDate: '',
     fee: 5000000,
     stages: initialStages('standard'),
-    expectedActual: '',
     special: '',
   })
 
@@ -80,7 +79,7 @@ export default function CMFee() {
       workName: '', workLocation: '', area: '',
       date: today(), startDate: '', endDate: '',
       fee: 5000000, stages: initialStages('standard'),
-      expectedActual: '', special: '',
+      special: '',
     })
   }
 
@@ -239,15 +238,12 @@ export default function CMFee() {
 
       {/* 4. 실비 안내 */}
       <div className="card">
-        <div className="card-header"><h3>4. 실비 (참고 — 고객 직접 결제)</h3></div>
+        <div className="card-header"><h3>4. 실비 안내 (고객 직접 결제)</h3></div>
         <div className="card-body">
-          <div style={{ padding: 12, background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 6, fontSize: 12, color: '#444', lineHeight: 1.7, marginBottom: 10 }}>
-            ⚠ 자재비·시공비·외주비·운반·폐기물 등 모든 실비는 <strong>갑(고객)이 시공사·자재상에 직접 결제</strong>합니다. 위코는 청구·수금 대행하지 않으며, 아래는 예산 가이드 목적의 참고사항입니다.
-          </div>
-          <div className="form-group">
-            <label>예상 실비 범위 (선택, 출력에는 포함되지 않음)</label>
-            <textarea rows={2} value={form.expectedActual} onChange={e => setForm({ ...form, expectedActual: e.target.value })}
-              placeholder="예: 33평 올수리 자재+시공 합계 약 5,500만원 ~ 7,000만원 예상" />
+          <div style={{ padding: 12, background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 6, fontSize: 12, color: '#444', lineHeight: 1.7 }}>
+            ⚠ 실비는 <strong>공정마다 상이</strong>하므로 사전에 확정된 금액을 보증할 수 없습니다.<br />
+            각 공정 진행 시 <strong>시공사·자재상이 부르는 실금액(견적·청구서)대로 갑(고객)이 직접 입금</strong>합니다.<br />
+            위코는 청구·수금을 대행하지 않으며, 자재 수급·시장 가격 변동에 따라 실비는 변경될 수 있습니다.
           </div>
         </div>
       </div>
