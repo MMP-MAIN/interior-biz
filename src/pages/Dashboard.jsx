@@ -73,16 +73,16 @@ export default function Dashboard() {
       </div>
 
       {/* 시작하기 메인 CTA — 신규 직원/빠른 견적용 */}
-      <div onClick={() => navigate('/start')} style={{
-        padding: '20px 24px', marginBottom: 16, borderRadius: 12,
+      <div onClick={() => navigate('/start')} className="dash-cta-banner" style={{
+        padding: 'clamp(14px, 4vw, 22px)', marginBottom: 16, borderRadius: 12,
         background: '#111', color: '#fff', cursor: 'pointer',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10
       }}>
-        <div>
-          <div style={{ fontSize: 18, fontWeight: 700 }}>🚀 시작하기 — 5단계로 견적 한 번에 만들기</div>
-          <div style={{ fontSize: 13, opacity: 0.85, marginTop: 4 }}>고객 → 공사 → 견적 → 결제 → 출력. 입력하면 모두 자동으로 연결됩니다.</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 'clamp(15px, 4.5vw, 18px)', fontWeight: 700 }}>🚀 시작하기 — 5단계 자동 견적</div>
+          <div style={{ fontSize: 'clamp(11px, 3vw, 13px)', opacity: 0.85, marginTop: 4, lineHeight: 1.5 }}>고객·공사·견적·결제·출력 한 번에 자동 연결</div>
         </div>
-        <div style={{ fontSize: 22 }}>→</div>
+        <div style={{ fontSize: 22, flex: '0 0 auto' }}>→</div>
       </div>
 
       <div className="quick-grid">
@@ -128,45 +128,49 @@ export default function Dashboard() {
       </div>
 
       <div className="stat-grid">
-        <div className="stat-card blue">
-          <div className="label">진행 중 프로젝트</div>
+        <div className="stat-card">
+          <div className="label">진행 중</div>
           <div className="value">{activeProjects.length}</div>
-        </div>
-        <div className="stat-card green">
-          <div className="label">이번달 수입 {showVat ? '(VAT포함)' : '(공급가액)'}</div>
-          <div className="value" style={{ fontSize: 20 }}>{fmt(vatCalc(monthIncome))}원</div>
-        </div>
-        <div className="stat-card orange">
-          <div className="label">이번달 지출 {showVat ? '(VAT포함)' : '(공급가액)'}</div>
-          <div className="value" style={{ fontSize: 20 }}>{fmt(vatCalc(monthExpense))}원</div>
+          <div className="sub">총 {projects.length}건</div>
         </div>
         <div className="stat-card">
-          <div className="label">총 프로젝트</div>
-          <div className="value">{projects.length}</div>
+          <div className="label">이번달 수입</div>
+          <div className="value" style={{ fontSize: 'clamp(16px, 5vw, 22px)', wordBreak: 'break-all' }}>{fmt(vatCalc(monthIncome))}원</div>
+          <div className="sub">{showVat ? 'VAT 포함' : 'VAT 별도'}</div>
+        </div>
+        <div className="stat-card">
+          <div className="label">이번달 지출</div>
+          <div className="value" style={{ fontSize: 'clamp(16px, 5vw, 22px)', wordBreak: 'break-all' }}>{fmt(vatCalc(monthExpense))}원</div>
+          <div className="sub">{showVat ? 'VAT 포함' : 'VAT 별도'}</div>
+        </div>
+        <div className="stat-card">
+          <div className="label">순이익</div>
+          <div className="value" style={{ fontSize: 'clamp(16px, 5vw, 22px)', wordBreak: 'break-all' }}>{fmt(vatCalc(monthIncome - monthExpense))}원</div>
+          <div className="sub">이번달</div>
         </div>
       </div>
 
       {/* 미수금·미지급금 요약 (관리 알림) */}
       {(totalReceivable > 0 || totalPayable > 0) && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
+        <div className="dash-grid-2" style={{ marginBottom: 20 }}>
           <div onClick={() => navigate('/finance')} style={{ cursor: 'pointer', padding: '14px 18px', background: '#fff', border: '1.5px solid #111', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <div style={{ fontSize: 12, color: '#737373', fontWeight: 600 }}>받을 돈 (미수금)</div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: '#111', marginTop: 2 }}>{fmt(vatCalc(totalReceivable))}원</div>
+              <div style={{ fontSize: 'clamp(16px, 4.5vw, 20px)', fontWeight: 700, color: '#111', marginTop: 2 }}>{fmt(vatCalc(totalReceivable))}원</div>
             </div>
-            <span style={{ fontSize: 11, color: '#737373' }}>상세 보기 →</span>
+            <span style={{ fontSize: 11, color: '#737373', whiteSpace: 'nowrap' }}>상세 →</span>
           </div>
           <div onClick={() => navigate('/finance')} style={{ cursor: 'pointer', padding: '14px 18px', background: '#fafafa', border: '1.5px solid #d4d4d4', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <div style={{ fontSize: 12, color: '#737373', fontWeight: 600 }}>줄 돈 (미지급)</div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: '#111', marginTop: 2 }}>{fmt(vatCalc(totalPayable))}원</div>
+              <div style={{ fontSize: 'clamp(16px, 4.5vw, 20px)', fontWeight: 700, color: '#111', marginTop: 2 }}>{fmt(vatCalc(totalPayable))}원</div>
             </div>
-            <span style={{ fontSize: 11, color: '#737373' }}>상세 보기 →</span>
+            <span style={{ fontSize: 11, color: '#737373', whiteSpace: 'nowrap' }}>상세 →</span>
           </div>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+      <div className="dash-grid-2">
         <div className="card">
           <div className="card-header"><h3>진행 중 프로젝트</h3></div>
           <div className="card-body">
@@ -204,11 +208,11 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginTop: 20 }}>
+      <div className="dash-grid-2" style={{ marginTop: 20 }}>
         <div className="card">
           <div className="card-header"><h3>월별 매출</h3></div>
           <div className="card-body">
-            <div style={{ height: 200, display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+            <div style={{ height: 200, display: 'flex', alignItems: 'flex-end', gap: 6, overflowX: 'auto' }}>
               {chartData.map((c, i) => (
                 <div key={i} style={{ flex: 1, textAlign: 'center' }}>
                   <div style={{ display: 'flex', gap: 2, justifyContent: 'center', alignItems: 'flex-end', height: 160 }}>

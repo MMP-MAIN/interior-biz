@@ -82,6 +82,11 @@ tr:hover td{background:var(--gray-50);}
 .tbl-input-num::-webkit-outer-spin-button,.tbl-input-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 .qs-stepper-mobile{display:none;}
 .qs-stepper-desktop{display:flex;}
+/* Dashboard 2열 그리드 — 768px 이하 자동 1열 */
+.dash-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media (max-width:768px){
+  .dash-grid-2{grid-template-columns:1fr !important;gap:10px;}
+}
 /* 견적서 데스크톱 기본: 모바일 전용 요소 숨김 */
 .doc-mobile-summary,.doc-mobile-bottombar{display:none;}
 .doc-section table{width:100%;table-layout:fixed;border-collapse:collapse;}
