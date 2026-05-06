@@ -56,15 +56,28 @@ export default function Expenses() {
     return (
       <div>
         <div className="page-header"><h2>수입/지출 관리</h2></div>
-        <div className="card"><div className="card-body">
-          <div className="form-group"><label>문서 선택</label>
-            <select value={selectedDocId} onChange={e => { setSelectedDocId(e.target.value); if (e.target.value) navigate(`/expenses/${e.target.value}`, { replace: true }) }}>
-              <option value="">-- 문서를 선택하세요 --</option>
-              {documents.map(d => <option key={d.id} value={d.id}>{d.number} - {d.workName || '-'}</option>)}
-            </select>
+        <div style={{ padding: '14px 18px', marginBottom: 16, border: '1.5px dashed #111', borderRadius: 10, background: '#fafafa' }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>이 페이지는 견적서별 입금·지출을 기록합니다</div>
+          <div style={{ fontSize: 13, color: '#555', lineHeight: 1.7 }}>
+            먼저 <strong>견적서(문서)</strong>를 골라야 그 공사의 계약금·착수금·중도금·잔금 입금 현황과 자재·인건비 지출을 추적할 수 있어요.
           </div>
-          {documents.length === 0 && <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray-400)' }}>먼저 견적서를 작성해주세요.</div>}
-        </div></div>
+        </div>
+        {documents.length === 0 ? (
+          <div className="card"><div className="card-body" style={{ textAlign: 'center', padding: 40 }}>
+            <div style={{ fontSize: 14, color: '#666', marginBottom: 12 }}>아직 작성된 견적서가 없습니다.</div>
+            <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 견적서 작성하러 가기</button>
+          </div></div>
+        ) : (
+          <div className="card"><div className="card-body">
+            <div className="form-group"><label>어떤 견적서의 입출금을 관리할까요?</label>
+              <select value={selectedDocId} onChange={e => { setSelectedDocId(e.target.value); if (e.target.value) navigate(`/expenses/${e.target.value}`, { replace: true }) }}>
+                <option value="">-- 견적서를 선택하세요 --</option>
+                {documents.map(d => <option key={d.id} value={d.id}>{d.number} - {d.workName || '-'}</option>)}
+              </select>
+            </div>
+            <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>총 {documents.length}건의 견적서가 있습니다.</div>
+          </div></div>
+        )}
       </div>
     )
   }

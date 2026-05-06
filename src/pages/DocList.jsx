@@ -65,9 +65,16 @@ export default function DocList() {
   return (
     <div>
       <div className="page-header">
-        <h2>문서 목록</h2>
-        <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 새 문서 작성</button>
+        <h2>문서 보관함</h2>
+        <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 새 견적서 작성</button>
       </div>
+      {documents.length === 0 && (
+        <div style={{ padding: '20px 24px', marginBottom: 16, border: '1.5px dashed #111', borderRadius: 10, background: '#fafafa', textAlign: 'center' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>아직 작성한 견적서가 없습니다</div>
+          <div style={{ fontSize: 13, color: '#555', marginBottom: 14 }}>여기는 작성한 견적서·계약서가 모이는 공간이에요. 첫 견적서를 작성해보세요.</div>
+          <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 첫 견적서 작성하기</button>
+        </div>
+      )}
 
       {/* Filters */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, alignItems: 'center', flexWrap: 'wrap' }}>

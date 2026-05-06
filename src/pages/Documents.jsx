@@ -377,17 +377,21 @@ export default function Documents() {
   return (
     <div>
       <div className="page-header">
-        <h2>문서 작성</h2>
+        <h2>견적 작성</h2>
         <div className="btn-group">
-          <button className="btn btn-primary" onClick={printEstimate}>&#128424; 견적서</button>
-          <button className="btn btn-outline" onClick={printDetailed}>&#128203; 상세견적</button>
-          <button className="btn btn-outline" onClick={printContract}>&#128220; 계약서</button>
+          <button className="btn btn-primary" onClick={printEstimate} title="고객 제출용 1페이지 견적서 (총액 + 결제조건 + 항목 요약)">&#128424; 견적서</button>
+          <button className="btn btn-outline" onClick={printDetailed} title="공정별 재료/노무/경비 분리 내역서 (가로 A4, 상세 항목)">&#128203; 상세견적</button>
+          <button className="btn btn-outline" onClick={printContract} title="공사계약서 16조 자동 생성 (금액·결제·하자보수 자동 채움)">&#128220; 계약서</button>
           <button className="btn btn-outline" onClick={clearForm}>&#128260; 새 문서</button>
         </div>
       </div>
 
       {/* 입력 모드 바 */}
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 10, marginBottom: 16 }}>
+      <div style={{ padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 10, marginBottom: 16 }}>
+      <div style={{ fontSize: 11, color: '#666', marginBottom: 8 }}>
+        💡 <strong>간편</strong>: 단가 하나만 입력하면 시세 비율로 재료·노무·경비 자동 분배 · <strong>상세</strong>: 재료비·인건비·경비를 직접 입력
+      </div>
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ display: 'flex', gap: 4, background: '#fff', border: '1px solid #d4d4d4', borderRadius: 8, padding: 2 }}>
           <button type="button" onClick={() => {
             // 간편으로 전환: 현재 상세 값을 합쳐 비율에 맞게 재분배해 정합성 유지
@@ -431,6 +435,7 @@ export default function Documents() {
         </label>
         <span style={{ fontSize: 11, color: '#888' }}>{autoMargin ? '✓ 활성' : '끈 상태 - 계약가를 직접 입력하세요'}</span>
         {!simpleMode && <span style={{ fontSize: 11, color: '#111', background: '#fff3cd', padding: '3px 10px', borderRadius: 10, border: '1px solid #e5e5e5', fontWeight: 600 }}>💡 간편 입력값이 시세 비율로 자동 분배되어 여기에 표시됩니다</span>}
+      </div>
       </div>
 
       {/* 💬 대화형 자연어 입력 */}

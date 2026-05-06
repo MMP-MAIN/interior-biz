@@ -6,8 +6,8 @@ const NAV_ITEMS = [
   { label: '자주 쓰는', items: [
     { to: '/', icon: '\u{1F3E0}', text: '대시보드' },
     { to: '/projects', icon: '\u{1F4C2}', text: '프로젝트' },
-    { to: '/documents', icon: '\u{270F}', text: '새 문서' },
-    { to: '/doc-list', icon: '\u{1F4C4}', text: '문서함' }
+    { to: '/documents', icon: '\u{270F}', text: '견적 작성' },
+    { to: '/doc-list', icon: '\u{1F4C4}', text: '문서 보관함' }
   ]},
   { label: '운영', items: [
     { to: '/expenses', icon: '\u{1F4B5}', text: '수입/지출' },

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
 import { SCHEDULE_TEMPLATES } from '../constants/scheduleTemplates'
@@ -26,6 +27,7 @@ const addBusinessDays = (date, days, includeSunday) => {
 }
 
 export default function ConstructionSchedule() {
+  const navigate = useNavigate()
   const { get, set, uid, fmt, today, addActivity } = useData()
   const { showToast } = useToast()
 
@@ -227,13 +229,17 @@ export default function ConstructionSchedule() {
   return (
     <div>
       <div className="page-header">
-        <h2>공정 스케줄</h2>
+        <h2>공정 스케줄 (간트차트)</h2>
         <div className="btn-group">
+          <button className="btn btn-outline" onClick={() => navigate('/schedule')} title="단발 일정·캘린더">📅 일정 캘린더</button>
           <button className="btn btn-outline" onClick={newSchedule}>+ 새 스케줄</button>
           <button className="btn btn-outline" onClick={printSchedule} disabled={phases.length === 0}>🖨 인쇄</button>
           <button className="btn btn-primary" onClick={save}>💾 저장</button>
           {selectedId && <button className="btn btn-danger" onClick={deleteSchedule}>삭제</button>}
         </div>
+      </div>
+      <div style={{ fontSize: 11, color: '#888', marginBottom: 12 }}>
+        💡 공사 시작~끝까지 공정별 일정을 한 화면에. 단발 미팅·검수 일정은 <strong>일정 캘린더</strong>에서 별도 관리.
       </div>
 
       {/* 저장된 스케줄 선택 */}

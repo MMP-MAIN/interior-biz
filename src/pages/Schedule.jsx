@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
@@ -6,6 +7,7 @@ import Modal from '../components/Modal'
 import { SCHEDULE_CATEGORIES } from '../constants/defaults'
 
 export default function Schedule() {
+  const navigate = useNavigate()
   const { get, set, uid, fmt, today, addActivity } = useData()
   const { user } = useAuth()
   const { showToast } = useToast()
@@ -103,10 +105,14 @@ export default function Schedule() {
   return (
     <div>
       <div className="page-header">
-        <h2>일정 관리</h2>
+        <h2>일정 (캘린더)</h2>
         <div className="btn-group">
+          <button className="btn btn-outline" onClick={() => navigate('/construction-schedule')} title="공정별 시작/종료일 간트차트">📊 공정 스케줄 보기</button>
           <button className="btn btn-primary" onClick={() => openModal(today())}>+ 일정 추가</button>
         </div>
+      </div>
+      <div style={{ fontSize: 11, color: '#888', marginBottom: 8 }}>
+        💡 상담·미팅·검수 같은 단발 일정은 여기, 공사 공정별 진행 일정은 <strong>공정 스케줄</strong>에서 관리합니다.
       </div>
 
       {/* Project Filter + View Toggle */}
