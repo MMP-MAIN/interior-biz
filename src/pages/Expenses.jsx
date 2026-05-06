@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, Fragment } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
@@ -202,41 +202,62 @@ export default function Expenses() {
       {/* Expense tracking */}
       <div className="card">
         <div className="card-header"><h3>&#128179; 지출 (결제 관리)</h3></div>
-        <div className="card-body">
+        <div className="card-body" style={{ overflowX: 'auto' }}>
           {(!doc.sections || doc.sections.length === 0 || doc.sections.every(s => !s.items || s.items.length === 0 || s.items.every(it => !it.name && !((Number(it.exMat)||0) + (Number(it.exLab)||0) + (Number(it.exExp)||0))))) ? (
             <div style={{ textAlign: 'center', padding: 30, color: '#888' }}>
               이 견적서에 등록된 항목이 없습니다. 견적 작성 페이지에서 항목을 추가하세요.
             </div>
-          ) : (doc.sections || []).map((sec, si) => {
-            const validItems = sec.items.filter(it => it.name || ((Number(it.exMat)||0) + (Number(it.exLab)||0) + (Number(it.exExp)||0) > 0))
-            if (validItems.length === 0) return null
-            return (
-              <div key={si} style={{ marginBottom: 16 }}>
-                <h4 style={{ fontSize: 14, padding: '8px 12px', background: 'var(--gray-100)', borderRadius: 6, marginBottom: 8 }}>{sec.workType}</h4>
-                <div style={{ overflowX: 'auto' }}>
-                <table style={{ minWidth: 500 }}>
-                  <thead><tr><th>품명</th><th style={{ textAlign: 'right' }}>실행금액</th><th>결제일</th><th>결제확인</th></tr></thead>
-                  <tbody>
-                    {sec.items.map((it, ii) => {
-                      const key = `${si}_${ii}`
-                      const is = itemStatus[key] || {}
-                      const exAmt = Number(it.qty || 0) * ((Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0))
-                      if (!it.name && exAmt === 0) return null
-                      return (
-                        <tr key={ii}>
-                          <td>{it.name || '-'}</td>
-                          <td style={{ textAlign: 'right' }}>{fmt(v(exAmt))}원</td>
-                          <td><input type="date" value={is.date || ''} onChange={e => updateItemStatus(key, 'date', e.target.value)} style={{ padding: '6px 8px', border: '1px solid var(--gray-200)', borderRadius: 6, fontSize: 12 }} /></td>
-                          <td><input type="checkbox" checked={!!is.confirmed} onChange={e => updateItemStatus(key, 'confirmed', e.target.checked)} style={{ width: 20, height: 20, accentColor: '#111' }} /></td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-                </div>
-              </div>
-            )
-          })}
+          ) : (
+            <table style={{ minWidth: 600, tableLayout: 'fixed', width: '100%' }}>
+              <colgroup>
+                <col style={{ width: '40%' }} />
+                <col style={{ width: '20%' }} />
+                <col style={{ width: '25%' }} />
+                <col style={{ width: '15%' }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left' }}>품명</th>
+                  <th style={{ textAlign: 'right' }}>실행금액</th>
+                  <th style={{ textAlign: 'left' }}>결제일</th>
+                  <th style={{ textAlign: 'center' }}>결제확인</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(doc.sections || []).map((sec, si) => {
+                  const validItems = sec.items.filter(it => it.name || ((Number(it.exMat)||0) + (Number(it.exLab)||0) + (Number(it.exExp)||0) > 0))
+                  if (validItems.length === 0) return null
+                  return (
+                    <Fragment key={`sec-${si}`}>
+                      <tr>
+                        <td colSpan={4} style={{ background: 'var(--gray-100)', fontWeight: 700, fontSize: 13, padding: '8px 12px' }}>{sec.workType}</td>
+                      </tr>
+                      {sec.items.map((it, ii) => {
+                        const key = `${si}_${ii}`
+                        const is = itemStatus[key] || {}
+                        const exAmt = Number(it.qty || 0) * ((Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0))
+                        if (!it.name && exAmt === 0) return null
+                        return (
+                          <tr key={`${si}-${ii}`}>
+                            <td style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name || '-'}</td>
+                            <td style={{ textAlign: 'right' }}>{fmt(v(exAmt))}원</td>
+                            <td>
+                              <input type="date" value={is.date || ''} onChange={e => updateItemStatus(key, 'date', e.target.value)}
+                                style={{ width: '100%', padding: '6px 8px', border: '1px solid var(--gray-200)', borderRadius: 6, fontSize: 12, boxSizing: 'border-box' }} />
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              <input type="checkbox" checked={!!is.confirmed} onChange={e => updateItemStatus(key, 'confirmed', e.target.checked)}
+                                style={{ width: 20, height: 20, accentColor: '#111' }} />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
     </div>
