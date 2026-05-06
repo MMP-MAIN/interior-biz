@@ -4,6 +4,7 @@ import { useData } from '../contexts/DataContext'
 import { badgeClass } from '../utils/format'
 import { projectProfitability, withVat, budgetUsagePct, budgetAlertLevel, docProfitability } from '../utils/finance'
 import BudgetBadge, { BudgetBar } from '../components/BudgetBadge'
+import { calcProjectProgress } from '../utils/progress'
 
 export default function ProjectDetail() {
   const { id } = useParams()
@@ -18,6 +19,7 @@ export default function ProjectDetail() {
   const documents = get('documents')
   const docExpenses = get('docExpenses')
   const finances = get('finances')
+  const constructionSchedules = get('constructionSchedules') || []
 
   const p = projects.find(x => x.id === id)
   if (!p) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--gray-400)' }}>프로젝트를 찾을 수 없습니다.</div>
@@ -65,7 +67,7 @@ export default function ProjectDetail() {
         <div className="project-info-item"><div className="pi-label">유형</div><div className="pi-value">{p.type || '-'}</div></div>
         <div className="project-info-item"><div className="pi-label">기간</div><div className="pi-value">{p.startDate || '-'} ~ {p.endDate || '-'}</div></div>
         <div className="project-info-item"><div className="pi-label">면적</div><div className="pi-value">{p.area ? p.area + '평' : '-'}</div></div>
-        <div className="project-info-item"><div className="pi-label">진행률</div><div className="pi-value">{p.progress || 0}%</div></div>
+        <div className="project-info-item"><div className="pi-label">진행률 <span style={{ fontSize: 9, color: '#888', fontWeight: 400 }}>(자동)</span></div><div className="pi-value">{calcProjectProgress(p, constructionSchedules)}%</div></div>
       </div>
 
       {/* ── 수익성 위젯 ───────────────────────────── */}

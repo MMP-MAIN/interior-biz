@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { useAuth } from '../contexts/AuthContext'
+import { calcProjectProgress } from '../utils/progress'
 import { docProfitability, withVat } from '../utils/finance'
 
 export default function Dashboard() {
@@ -17,6 +18,7 @@ export default function Dashboard() {
   const activities = get('activities')
   const documents = get('documents')
   const docExpenses = get('docExpenses')
+  const constructionSchedules = get('constructionSchedules') || []
 
   const activeProjects = projects.filter(p => ['설계', '시공', '마감'].includes(p.status))
   const now = new Date()
@@ -177,7 +179,7 @@ export default function Dashboard() {
             {activeProjects.length === 0 ? (
               <div style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 20 }}>진행 중인 프로젝트가 없습니다</div>
             ) : activeProjects.slice(0, 5).map(p => {
-              const prog = Number(p.progress || 0)
+              const prog = calcProjectProgress(p, constructionSchedules)
               const color = prog >= 80 ? 'green' : prog >= 40 ? 'blue' : 'orange'
               return (
                 <div key={p.id} style={{ marginBottom: 12, cursor: 'pointer' }} onClick={() => navigate(`/projects/${p.id}`)}>

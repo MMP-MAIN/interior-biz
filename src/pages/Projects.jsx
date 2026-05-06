@@ -4,6 +4,7 @@ import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
 import Modal from '../components/Modal'
 import { PROJECT_TYPES, PROJECT_STATUSES } from '../constants/defaults'
+import { calcProjectProgress } from '../utils/progress'
 import { badgeClass } from '../utils/format'
 
 export default function Projects() {
@@ -23,6 +24,7 @@ export default function Projects() {
 
   const projects = get('projects')
   const clients = get('clients')
+  const constructionSchedules = get('constructionSchedules') || []
   const documents = get('documents')
 
   const filtered = projects.filter(p => !search || p.name.toLowerCase().includes(search.toLowerCase()))
@@ -248,7 +250,7 @@ export default function Projects() {
                 </td></tr>
               ) : filtered.map(p => {
                 const c = getClient(p.clientId)
-                const prog = Number(p.progress || 0)
+                const prog = calcProjectProgress(p, constructionSchedules)
                 const color = prog >= 80 ? 'green' : prog >= 40 ? 'blue' : 'orange'
                 const checked = selectedPids.includes(p.id)
                 return (
@@ -371,8 +373,23 @@ export default function Projects() {
         <div className="form-row-3">
           <div className="form-group"><label>면적 (평)</label><input value={form.area || ''} onChange={e => setForm({ ...form, area: e.target.value })} /></div>
           <div className="form-group"><label>예상금액</label><input type="number" value={form.amount || ''} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
-          <div className="form-group"><label>진행률: {form.progress || 0}%</label>
-            <input type="range" min="0" max="100" value={form.progress || 0} onChange={e => setForm({ ...form, progress: Number(e.target.value) })} />
+          <div className="form-group">
+            <label>진행률 <span style={{ fontSize: 11, color: '#888', fontWeight: 400 }}>(자동 계산)</span></label>
+            <div style={{ padding: '10px 12px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8, fontSize: 13, color: '#444', lineHeight: 1.6 }}>
+              {(() => {
+                const previewP = { ...form, id: editId || '_preview', startDate: form.startDate, endDate: form.endDate, status: form.status }
+                const auto = calcProjectProgress(previewP, constructionSchedules)
+                return <>
+                  현재 진행률: <strong style={{ fontSize: 16 }}>{auto}%</strong><br />
+                  <span style={{ fontSize: 11, color: '#666' }}>
+                    {form.status === '완료' ? '완료 상태 → 100%'
+                      : (constructionSchedules.find(s => s.projectId === editId)
+                        ? '공정 스케줄의 단계별 진행률·일정 기반'
+                        : '시작일~종료일 기반 (공정 스케줄 등록 시 더 정확)')}
+                  </span>
+                </>
+              })()}
+            </div>
           </div>
         </div>
         <div className="form-group"><label>메모</label><textarea rows={3} value={form.memo || ''} onChange={e => setForm({ ...form, memo: e.target.value })} /></div>
