@@ -121,32 +121,40 @@ export default function Expenses() {
   return (
     <div>
       <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <h2>수입/지출 관리</h2>
-          <span className="badge badge-blue">{doc.number}</span>
+        <h2>수입/지출 관리</h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span className="badge badge-gray">{doc.number}</span>
           <BudgetBadge pct={usagePct} size="lg" showLabel />
         </div>
-        <select style={{ padding: '8px 12px', border: '1px solid var(--gray-300)', borderRadius: 8, fontSize: 14 }} value={selectedDocId} onChange={e => { setSelectedDocId(e.target.value); navigate(`/expenses/${e.target.value}`, { replace: true }) }}>
+      </div>
+
+      {/* 문서 선택 + 공사명 */}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14, padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8 }}>
+        <label style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>관리 중인 견적서:</label>
+        <select style={{ flex: 1, minWidth: 200, padding: '6px 10px', border: '1px solid #d4d4d4', borderRadius: 6, fontSize: 13 }} value={selectedDocId} onChange={e => { setSelectedDocId(e.target.value); navigate(`/expenses/${e.target.value}`, { replace: true }) }}>
           {documents.map(d => <option key={d.id} value={d.id}>{d.number} - {d.workName || '-'}</option>)}
         </select>
+        <span style={{ fontSize: 12, color: '#888' }}>전체 {documents.length}건</span>
       </div>
 
       {/* 예산 미니 상태바 */}
       <div style={{
-        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12,
         padding: '10px 14px', marginBottom: 12,
         border: usageLevel === 'over' ? '1.5px solid #111' : usageLevel === 'warn' ? '1.5px solid #111' : '1px solid #e5e5e5',
         background: usageLevel === 'over' ? '#111' : usageLevel === 'warn' ? '#f5f5f5' : '#fafafa',
         color: usageLevel === 'over' ? '#fff' : '#111',
         borderRadius: 8, fontSize: 13,
       }}>
-        <strong style={{ fontWeight: 700 }}>
-          {usageLevel === 'over' ? '⚠ 예산 초과' : usageLevel === 'warn' ? '⚠ 예산 근접' : '예산 현황'}
-        </strong>
-        <span>실행가(예산) {fmt(v(budget))}원</span>
-        <span style={{ color: usageLevel === 'over' ? '#e5e5e5' : '#737373' }}>·</span>
-        <span>지출 누적 {fmt(v(spentTotal))}원 (결제확인 {fmt(v(totalExpense))} + 추가지출 {fmt(v(finOutLinked))})</span>
-        <span style={{ marginLeft: 'auto', fontWeight: 700 }}>{usagePct}%</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <strong style={{ fontWeight: 700 }}>
+            {usageLevel === 'over' ? '⚠ 예산 초과' : usageLevel === 'warn' ? '⚠ 예산 근접' : '📊 예산 현황'}
+          </strong>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>{usagePct}%</span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4, fontSize: 12, color: usageLevel === 'over' ? '#ddd' : '#666' }}>
+          <span>예산 {fmt(v(budget))}원</span>
+          <span>지출 {fmt(v(spentTotal))}원 (결제확인 {fmt(v(totalExpense))} + 추가 {fmt(v(finOutLinked))})</span>
+        </div>
       </div>
 
       {/* VAT 토글 */}
@@ -168,8 +176,8 @@ export default function Expenses() {
       {/* Income tracking */}
       <div className="card">
         <div className="card-header"><h3>&#128176; 수입 (입금 관리)</h3></div>
-        <div className="card-body">
-          <table>
+        <div className="card-body" style={{ overflowX: 'auto' }}>
+          <table style={{ minWidth: 500 }}>
             <thead><tr><th>단계</th><th>비율</th><th>금액</th><th>입금일</th><th>확인</th></tr></thead>
             <tbody>
               {payKeys.map((k, i) => {
@@ -195,29 +203,40 @@ export default function Expenses() {
       <div className="card">
         <div className="card-header"><h3>&#128179; 지출 (결제 관리)</h3></div>
         <div className="card-body">
-          {(doc.sections || []).map((sec, si) => (
-            <div key={si} style={{ marginBottom: 16 }}>
-              <h4 style={{ fontSize: 14, padding: '8px 12px', background: 'var(--gray-100)', borderRadius: 6, marginBottom: 8 }}>{sec.workType} ({sec.area})</h4>
-              <table>
-                <thead><tr><th>품명</th><th>실행금액</th><th>결제일</th><th>결제확인</th></tr></thead>
-                <tbody>
-                  {sec.items.map((it, ii) => {
-                    const key = `${si}_${ii}`
-                    const is = itemStatus[key] || {}
-                    const exAmt = Number(it.qty || 0) * ((Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0))
-                    return (
-                      <tr key={ii}>
-                        <td>{it.name || '-'}</td>
-                        <td style={{ textAlign: 'right' }}>{fmt(v(exAmt))}원</td>
-                        <td><input type="date" value={is.date || ''} onChange={e => updateItemStatus(key, 'date', e.target.value)} style={{ padding: '6px 8px', border: '1px solid var(--gray-200)', borderRadius: 6 }} /></td>
-                        <td><input type="checkbox" checked={!!is.confirmed} onChange={e => updateItemStatus(key, 'confirmed', e.target.checked)} style={{ width: 20, height: 20, accentColor: '#111' }} /></td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+          {(!doc.sections || doc.sections.length === 0 || doc.sections.every(s => !s.items || s.items.length === 0 || s.items.every(it => !it.name && !((Number(it.exMat)||0) + (Number(it.exLab)||0) + (Number(it.exExp)||0))))) ? (
+            <div style={{ textAlign: 'center', padding: 30, color: '#888' }}>
+              이 견적서에 등록된 항목이 없습니다. 견적 작성 페이지에서 항목을 추가하세요.
             </div>
-          ))}
+          ) : (doc.sections || []).map((sec, si) => {
+            const validItems = sec.items.filter(it => it.name || ((Number(it.exMat)||0) + (Number(it.exLab)||0) + (Number(it.exExp)||0) > 0))
+            if (validItems.length === 0) return null
+            return (
+              <div key={si} style={{ marginBottom: 16 }}>
+                <h4 style={{ fontSize: 14, padding: '8px 12px', background: 'var(--gray-100)', borderRadius: 6, marginBottom: 8 }}>{sec.workType}</h4>
+                <div style={{ overflowX: 'auto' }}>
+                <table style={{ minWidth: 500 }}>
+                  <thead><tr><th>품명</th><th style={{ textAlign: 'right' }}>실행금액</th><th>결제일</th><th>결제확인</th></tr></thead>
+                  <tbody>
+                    {sec.items.map((it, ii) => {
+                      const key = `${si}_${ii}`
+                      const is = itemStatus[key] || {}
+                      const exAmt = Number(it.qty || 0) * ((Number(it.exMat) || 0) + (Number(it.exLab) || 0) + (Number(it.exExp) || 0))
+                      if (!it.name && exAmt === 0) return null
+                      return (
+                        <tr key={ii}>
+                          <td>{it.name || '-'}</td>
+                          <td style={{ textAlign: 'right' }}>{fmt(v(exAmt))}원</td>
+                          <td><input type="date" value={is.date || ''} onChange={e => updateItemStatus(key, 'date', e.target.value)} style={{ padding: '6px 8px', border: '1px solid var(--gray-200)', borderRadius: 6, fontSize: 12 }} /></td>
+                          <td><input type="checkbox" checked={!!is.confirmed} onChange={e => updateItemStatus(key, 'confirmed', e.target.checked)} style={{ width: 20, height: 20, accentColor: '#111' }} /></td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                </div>
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>
