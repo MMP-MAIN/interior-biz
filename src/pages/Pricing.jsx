@@ -320,7 +320,7 @@ export default function Pricing() {
         </>
       )}
 
-      {/* 자재 카탈로그 — 브랜드/모델/공급가/소비자가 */}
+      {/* 자재 카탈로그 — 참고용 모델 리스트 (가격 미포함) */}
       {tab === 'catalog' && (() => {
         const filtered = CATALOG.filter(item => {
           if (catCat !== 'all' && item.cat !== catCat) return false
@@ -332,8 +332,14 @@ export default function Pricing() {
         })
         return (
           <>
-            <div style={{ marginBottom: 12, padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8, fontSize: 12, color: '#444' }}>
-              💡 인테리어 업계에서 자주 사용하는 <strong>{CATALOG.length}+ 자재</strong>의 브랜드·모델·공급가·소비자가입니다. 견적 작성 시 "복사" 버튼으로 품명·규격을 즉시 복사하세요. 가격은 2025-2026 시장가 추정 (지역·거래량 따라 ±20%).
+            {/* 경고 배너 ★ */}
+            <div style={{ marginBottom: 12, padding: '14px 18px', background: '#111', color: '#fff', borderRadius: 10 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>⚠ 참고용 모델 리스트입니다 — 가격은 표시하지 않습니다</div>
+              <div style={{ fontSize: 12, opacity: 0.9, lineHeight: 1.7 }}>
+                · 이 카탈로그는 <strong>업계에서 자주 쓰이는 브랜드·제품명·규격</strong>을 정리한 참고 자료입니다.<br />
+                · 정확한 단가는 <strong>거래처 견적</strong>으로 확인하세요. 거래량·지역·시점에 따라 ±20~50% 차이가 발생합니다.<br />
+                · 본인 거래 단가는 "<strong>업체·자재 &gt; 내 자재</strong>" 탭에 직접 등록해 관리하시는 것을 권장합니다.
+              </div>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
               {CATALOG_CATEGORIES.map(c => (
@@ -356,23 +362,19 @@ export default function Pricing() {
                 <table>
                   <thead>
                     <tr>
-                      <th style={{ width: 70 }}>분류</th>
-                      <th style={{ width: 110 }}>브랜드</th>
+                      <th style={{ width: 80 }}>분류</th>
+                      <th style={{ width: 130 }}>브랜드</th>
                       <th>제품명</th>
                       <th>규격</th>
-                      <th style={{ width: 50, textAlign: 'center' }}>단위</th>
-                      <th style={{ width: 90, textAlign: 'right' }}>공급가</th>
-                      <th style={{ width: 90, textAlign: 'right' }}>소비자가</th>
-                      <th style={{ width: 70, textAlign: 'right' }}>마진율</th>
-                      <th style={{ width: 80 }}>비고</th>
+                      <th style={{ width: 60, textAlign: 'center' }}>단위</th>
+                      <th>비고</th>
                       <th style={{ width: 70 }}>복사</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filtered.length === 0 ? (
-                      <tr><td colSpan={10} style={{ textAlign: 'center', padding: 30, color: '#888' }}>검색 결과 없음</td></tr>
+                      <tr><td colSpan={7} style={{ textAlign: 'center', padding: 30, color: '#888' }}>검색 결과 없음</td></tr>
                     ) : filtered.map((item, i) => {
-                      const margin = item.consumer > 0 && item.supply > 0 ? Math.round((item.consumer - item.supply) / item.supply * 100) : 0
                       const copyText = `${item.brand} ${item.product} ${item.spec}`
                       return (
                         <tr key={i}>
@@ -381,10 +383,7 @@ export default function Pricing() {
                           <td><strong>{item.product}</strong></td>
                           <td style={{ fontSize: 11, color: '#555' }}>{item.spec}</td>
                           <td style={{ fontSize: 12, textAlign: 'center' }}>{item.unit}</td>
-                          <td style={{ textAlign: 'right', fontSize: 12, color: '#555' }}>{fmt(item.supply)}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(item.consumer)}</td>
-                          <td style={{ textAlign: 'right', fontSize: 11, color: margin >= 50 ? '#111' : '#666' }}>+{margin}%</td>
-                          <td style={{ fontSize: 10, color: '#666' }}>{item.note}</td>
+                          <td style={{ fontSize: 11, color: '#666' }}>{item.note}</td>
                           <td>
                             <button onClick={() => {
                               if (navigator.clipboard) {
@@ -402,7 +401,7 @@ export default function Pricing() {
             </div>
             <div style={{ marginTop: 12, padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8, fontSize: 11, color: '#666', lineHeight: 1.7 }}>
               📋 <strong>복사 사용법</strong>: "복사" 버튼을 누르면 "브랜드 + 제품명 + 규격"이 클립보드에 복사됩니다. 견적 작성 페이지의 <strong>규격</strong> 필드에 붙여넣으면 됩니다.<br />
-              💰 <strong>가격 참고</strong>: 공급가(B2B 도매가) vs 소비자가(시공·부자재·마진 포함). 마진율은 평균치이며, 실제 거래는 협상에 따라 다릅니다.
+              💵 <strong>단가 입력</strong>: 거래처에서 받은 실제 견적 단가를 견적서에 직접 입력하세요. 또는 "내 자재" 탭에 거래 단가를 등록해 두면 다음에 빠르게 사용할 수 있습니다.
             </div>
           </>
         )

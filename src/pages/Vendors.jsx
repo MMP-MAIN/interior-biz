@@ -131,10 +131,14 @@ export default function Vendors() {
         })
         return (
           <>
-            <div style={{ padding: '12px 16px', marginBottom: 12, background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8, fontSize: 13, color: '#444', lineHeight: 1.7 }}>
-              💡 인테리어 업계에서 자주 사용하는 <strong>{CATALOG.length}+ 자재</strong>의 브랜드·모델·공급가·소비자가입니다.<br />
-              · 📋 <strong>복사</strong>: 견적서 작성 시 규격 필드에 붙여넣기<br />
-              · ➕ <strong>내 자재로 등록</strong>: 거래처 별로 단가 조정해 "내 자재" 탭에 저장 (자주 쓸 때 편리)
+            {/* 경고 배너 ★ */}
+            <div style={{ padding: '14px 18px', marginBottom: 12, background: '#111', color: '#fff', borderRadius: 10 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>⚠ 참고용 모델 리스트입니다 — 가격은 표시하지 않습니다</div>
+              <div style={{ fontSize: 12, opacity: 0.9, lineHeight: 1.7 }}>
+                · 이 카탈로그는 <strong>업계에서 자주 쓰이는 브랜드·제품명·규격</strong>을 정리한 참고 자료입니다.<br />
+                · 정확한 단가는 <strong>거래처 견적</strong>으로 확인하세요. 거래량·지역·시점에 따라 ±20~50% 차이가 발생합니다.<br />
+                · 본인 거래 단가는 옆의 "<strong>📦 내 자재</strong>" 탭에 직접 등록해 관리하시는 것을 권장합니다 (➕ 버튼으로 가져올 수 있습니다).
+              </div>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
               {CATALOG_CATEGORIES.map(c => (
@@ -157,22 +161,19 @@ export default function Vendors() {
                 <table>
                   <thead>
                     <tr>
-                      <th style={{ width: 70 }}>분류</th>
-                      <th style={{ width: 110 }}>브랜드</th>
+                      <th style={{ width: 80 }}>분류</th>
+                      <th style={{ width: 130 }}>브랜드</th>
                       <th>제품명</th>
                       <th>규격</th>
-                      <th style={{ width: 50, textAlign: 'center' }}>단위</th>
-                      <th style={{ width: 90, textAlign: 'right' }}>공급가</th>
-                      <th style={{ width: 90, textAlign: 'right' }}>소비자가</th>
-                      <th style={{ width: 70, textAlign: 'right' }}>마진</th>
+                      <th style={{ width: 60, textAlign: 'center' }}>단위</th>
+                      <th>비고</th>
                       <th style={{ width: 130 }}>관리</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filtered.length === 0 ? (
-                      <tr><td colSpan={9} style={{ textAlign: 'center', padding: 30, color: '#888' }}>검색 결과 없음</td></tr>
+                      <tr><td colSpan={7} style={{ textAlign: 'center', padding: 30, color: '#888' }}>검색 결과 없음</td></tr>
                     ) : filtered.map((item, i) => {
-                      const margin = item.consumer > 0 && item.supply > 0 ? Math.round((item.consumer - item.supply) / item.supply * 100) : 0
                       const copyText = `${item.brand} ${item.product} ${item.spec}`
                       const importToMaterials = () => {
                         const all = [...materials]
@@ -181,26 +182,23 @@ export default function Vendors() {
                           name: `${item.brand} ${item.product}`,
                           category: item.cat,
                           spec: item.spec,
-                          price: item.consumer,
-                          supplyPrice: item.supply,
+                          price: 0,           // 단가는 거래처 확인 후 직접 입력
                           unit: item.unit,
                           vendorId: '',
                           memo: item.note || '',
                         })
                         set('materials', all)
-                        addActivity(`자재 카탈로그에서 "${item.brand} ${item.product}" 가져옴`)
-                        showToast('내 자재로 추가됨', 'success')
+                        addActivity(`자재 카탈로그에서 "${item.brand} ${item.product}" 가져옴 (단가 입력 필요)`)
+                        showToast('내 자재로 추가됨 — 단가는 직접 입력하세요', 'success')
                       }
                       return (
                         <tr key={i}>
                           <td style={{ fontSize: 11, color: '#666' }}>{item.cat}</td>
                           <td style={{ fontWeight: 600, fontSize: 12 }}>{item.brand}</td>
-                          <td><strong>{item.product}</strong>{item.note && <div style={{ fontSize: 10, color: '#888', marginTop: 2 }}>{item.note}</div>}</td>
+                          <td><strong>{item.product}</strong></td>
                           <td style={{ fontSize: 11, color: '#555' }}>{item.spec}</td>
                           <td style={{ fontSize: 12, textAlign: 'center' }}>{item.unit}</td>
-                          <td style={{ textAlign: 'right', fontSize: 12, color: '#555' }}>{Number(item.supply).toLocaleString()}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 700 }}>{Number(item.consumer).toLocaleString()}</td>
-                          <td style={{ textAlign: 'right', fontSize: 11, color: '#666' }}>+{margin}%</td>
+                          <td style={{ fontSize: 11, color: '#666' }}>{item.note}</td>
                           <td style={{ whiteSpace: 'nowrap' }}>
                             <button onClick={() => {
                               if (navigator.clipboard) {
@@ -209,7 +207,7 @@ export default function Vendors() {
                               }
                             }} className="btn btn-outline btn-sm" style={{ padding: '3px 8px', fontSize: 11 }}>📋</button>
                             <button onClick={importToMaterials}
-                              className="btn btn-outline btn-sm" style={{ padding: '3px 8px', fontSize: 11, marginLeft: 4 }} title="내 자재 탭에 추가">➕</button>
+                              className="btn btn-outline btn-sm" style={{ padding: '3px 8px', fontSize: 11, marginLeft: 4 }} title="내 자재 탭에 추가 (단가는 직접 입력)">➕</button>
                           </td>
                         </tr>
                       )
