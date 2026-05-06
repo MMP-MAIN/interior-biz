@@ -4,21 +4,22 @@ import { useData } from '../contexts/DataContext'
 
 const NAV_ITEMS = [
   { label: '자주 쓰는', items: [
-    { to: '/start', icon: '\u{1F680}', text: '시작하기 (5단계)' },
-    { to: '/', icon: '\u{1F3E0}', text: '대시보드' },
-    { to: '/projects', icon: '\u{1F4C2}', text: '프로젝트' },
-    { to: '/documents', icon: '\u{270F}', text: '견적 작성' },
-    { to: '/doc-list', icon: '\u{1F4C4}', text: '문서 보관함' }
-  ]},
-  { label: '운영', items: [
-    { to: '/expenses', icon: '\u{1F4B5}', text: '수입/지출' },
+    { to: '/start', icon: '\u{1F680}', text: '시작하기' },
     { to: '/schedule', icon: '\u{1F4C5}', text: '일정' },
     { to: '/construction-schedule', icon: '\u{1F4CA}', text: '공정 스케줄' },
-    { to: '/vendors', icon: '\u{1F527}', text: '업체·자재' },
     { to: '/finance', icon: '\u{1F4B0}', text: '재무', adminOnly: true }
   ]},
+  { label: '운영', items: [
+    { to: '/', icon: '\u{1F3E0}', text: '대시보드' },
+    { to: '/projects', icon: '\u{1F4C2}', text: '프로젝트·고객' },
+    { to: '/documents', icon: '\u{270F}', text: '견적 작성' },
+    { to: '/cm-fee', icon: '\u{1F4DC}', text: 'CM 감리 계약' },
+    { to: '/doc-list', icon: '\u{1F4C4}', text: '문서 보관함' },
+    { to: '/expenses', icon: '\u{1F4B5}', text: '수입/지출' },
+    { to: '/vendors', icon: '\u{1F527}', text: '업체·자재' }
+  ]},
   { label: '도구', items: [
-    { to: '/pricing', icon: '\u{1F4CA}', text: '평당 시세' },
+    { to: '/pricing', icon: '\u{1F4D1}', text: '평당 시세' },
     { to: '/manual', icon: '\u{1F4D6}', text: '가이드' },
     { to: '/settings', icon: '\u2699', text: '설정' }
   ]}

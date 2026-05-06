@@ -1,4 +1,5 @@
 import { CONTRACT_ARTICLES } from '../constants/contract'
+import { CM_ARTICLES } from '../constants/cmContract'
 
 const meta = '<meta charset="UTF-8">'
 const fontFamily = "'Malgun Gothic','Apple SD Gothic Neo','Pretendard',sans-serif"
@@ -340,6 +341,107 @@ export function printContractDoc(doc, settings, client) {
   <div class="sign">
     <div class="sign-box"><div class="role">도급인 (갑)</div><div class="name">${client.name || '_______________'} (인)</div></div>
     <div class="sign-box"><div class="role">수급인 (을)</div><div class="name">${settings.company || '_______________'} (인)</div></div>
+  </div>
+  <div class="company-footer">${settings.company || ''} | ${settings.phone || ''}</div>
+  </body></html>`)
+  w.document.close()
+  setTimeout(() => w.print(), 300)
+}
+
+// CM for Fee 계약서 출력 (감리수수료 정액·분할제)
+export function printCMDoc(doc, settings, client) {
+  const fee = Number(doc.fee || 0)
+  const vatAmt = Math.round(fee * 0.1)
+  const stages = doc.stages || []   // [{ label, pct, date, when }]
+  const w = window.open('', '', 'width=900,height=700')
+
+  const stageLines = stages.filter(s => (s.pct || 0) > 0).map((s, i) => {
+    const amt = Math.round(fee * (s.pct || 0) / 100)
+    const dt = s.date ? `(${s.date})` : (s.when || '')
+    return `${i + 1}. ${s.label}: 감리수수료의 ${s.pct}% = ${amt.toLocaleString()}원 ${dt}`
+  })
+
+  const bankLine = settings.bank
+    ? `감리수수료는 [${settings.bank}] 계좌로 입금하며, 이체 수수료는 갑이 부담한다.`
+    : '감리수수료는 지정 계좌(___________________________)로 입금하며, 이체 수수료는 갑이 부담한다.'
+
+  const processed = CM_ARTICLES.map(art => {
+    if (art.auto === 'fee') {
+      return { ...art, clauses: [
+        `1. 감리수수료(을의 보수) 총액: 금 ${fee.toLocaleString()}원정 (₩${fee.toLocaleString()}) (VAT 별도)`,
+        `2. 부가가치세(10%): ${vatAmt.toLocaleString()}원 별도`,
+        `3. VAT 포함 합계: ${(fee + vatAmt).toLocaleString()}원`,
+        '4. 본 감리수수료는 을의 디자인·CM·감리·자문 업무 일체에 대한 보수이며, 공사 실비(자재·시공·외주비)와는 별개로 한다.',
+        '5. 본 계약 외 갑의 추가 자문·감리 요청 시 별도 정산할 수 있으며, 사전에 갑·을 협의로 단가를 정한다.'
+      ] }
+    }
+    if (art.auto === 'payment') {
+      return { ...art, clauses: stageLines.length > 0
+        ? [...stageLines, `${stageLines.length + 1}. ${bankLine}`, `${stageLines.length + 2}. 갑은 각 단계 도래일로부터 7일 이내에 해당 금액을 입금한다. 지연 시 연 15%의 지연이자를 가산한다.`]
+        : [`1. 감리수수료 결제 단계는 갑·을 협의로 정한다.`, `2. ${bankLine}`] }
+    }
+    if (art.auto === 'special') {
+      const sp = (doc.special || '').trim()
+      if (!sp) return { ...art, clauses: ['별도의 특약사항 없음.'] }
+      const parts = sp.split('\n').filter(Boolean)
+      return { ...art, clauses: parts.map((s, i) => `${i + 1}. ${s.trim()}`) }
+    }
+    return art
+  })
+
+  // 동적 폰트 스케일 (1페이지 유지)
+  const clauseCount = processed.reduce((s, a) => s + (a.clauses?.length || 1), 0)
+  const specialLen = (doc.special || '').length
+  let base = 8
+  if (clauseCount + specialLen / 40 > 40) base = 7.5
+  if (clauseCount + specialLen / 40 > 50) base = 7
+  if (clauseCount + specialLen / 40 > 60) base = 6.5
+
+  w.document.write(`<!DOCTYPE html><html><head>${meta}<title>CM for Fee 계약서</title>
+  <style>
+  *{box-sizing:border-box;}html,body{margin:0;padding:0;}
+  body{font-family:${fontFamily};padding:8mm 9mm;color:#111;line-height:1.35;font-size:${base}pt;}
+  .badge-row{text-align:center;margin-bottom:4px;}
+  .badge-row span{display:inline-block;padding:2px 10px;background:#111;color:#fff;border-radius:10px;font-size:${base - 1}pt;letter-spacing:1.5px;font-weight:700;}
+  h1{text-align:center;font-size:${base + 10}pt;letter-spacing:4px;margin:0 0 6px;padding-bottom:5px;border-bottom:2px double #111;font-weight:800;}
+  .info{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px 14px;margin-bottom:6px;font-size:${base}pt;}.info .label{color:#555;font-weight:600;}
+  .summary{padding:6px 12px;border:1.2px solid #111;border-radius:4px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;}
+  .summary .amt{font-size:${base + 4}pt;font-weight:800;}
+  .articles{column-count:2;column-gap:8mm;column-rule:1px solid #eee;margin-top:4px;}
+  .article{break-inside:avoid;margin-bottom:4px;}
+  .article-title{font-weight:700;font-size:${base}pt;margin-bottom:1px;}
+  .clause{padding-left:10px;font-size:${base}pt;line-height:1.3;margin-bottom:1px;}
+  .sign{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:6px;}
+  .sign-box{text-align:center;padding:6px;border:1px solid #999;border-radius:3px;}
+  .sign-box .role{font-size:${base - 1}pt;color:#666;margin-bottom:6px;}
+  .sign-box .name{border-top:1px solid #999;padding-top:4px;font-size:${base}pt;}
+  .company-footer{margin-top:4px;text-align:center;font-size:${base - 1}pt;color:#666;}
+  @page{margin:6mm 7mm;size:A4;}
+  @media print { body{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .article,.sign-box{page-break-inside:avoid;} }
+  </style></head><body>
+  <div class="badge-row"><span>CM for Fee · 감리 전용</span></div>
+  <h1>인테리어 감리 계약서</h1>
+  <div class="info">
+    <div><span class="label">공사명:</span> ${doc.workName || '-'}</div>
+    <div><span class="label">현장:</span> ${doc.workLocation || '-'}</div>
+    <div><span class="label">면적:</span> ${doc.area || '-'}</div>
+    <div><span class="label">계약일:</span> ${doc.date || '-'}</div>
+    <div><span class="label">공사기간:</span> ${doc.startDate || '-'} ~ ${doc.endDate || '-'}</div>
+    <div><span class="label">하자보수:</span> 준공일로부터 <strong>2개월</strong> (감리 범위 한정)</div>
+  </div>
+  <div class="summary">
+    <div>
+      <div style="font-size:${base - 1}pt;color:#555;">감리수수료 (VAT 별도)</div>
+      <div style="font-size:${base - 1}pt;color:#888;">실비(자재·시공·외주)는 갑이 시공사·자재상에 직접 결제</div>
+    </div>
+    <div class="amt">${fee.toLocaleString()}원</div>
+  </div>
+  <div class="articles">
+    ${processed.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${(Array.isArray(art.clauses) ? art.clauses : [art]).map(c => `<div class="clause">${typeof c === 'string' ? c : (c.text || '')}</div>`).join('')}</div>`).join('')}
+  </div>
+  <div class="sign">
+    <div class="sign-box"><div class="role">발주자 (갑)</div><div class="name">${client.name || '_______________'} (인)</div></div>
+    <div class="sign-box"><div class="role">CM·감리자 (을)</div><div class="name">${settings.company || '_______________'} (인)</div></div>
   </div>
   <div class="company-footer">${settings.company || ''} | ${settings.phone || ''}</div>
   </body></html>`)

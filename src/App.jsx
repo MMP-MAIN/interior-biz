@@ -16,6 +16,7 @@ import Manual from './pages/Manual'
 import Pricing from './pages/Pricing'
 import ConstructionSchedule from './pages/ConstructionSchedule'
 import QuickStart from './pages/QuickStart'
+import CMFee from './pages/CMFee'
 import Settings from './pages/Settings'
 
 function ProtectedRoute({ children }) {
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="pricing" element={<Pricing />} />
         <Route path="construction-schedule" element={<ConstructionSchedule />} />
         <Route path="start" element={<QuickStart />} />
+        <Route path="cm-fee" element={<CMFee />} />
         <Route path="settings" element={<Settings />} />
       </Route>
     </Routes>
