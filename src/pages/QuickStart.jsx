@@ -7,7 +7,8 @@ import { PRESET_ITEMS } from '../constants/presets'
 import { QUICK_ITEMS, findQuickItem } from '../constants/quickItems'
 import { WORK_TYPES } from '../constants/defaults'
 import { SCHEDULE_TEMPLATES } from '../constants/scheduleTemplates'
-import { printEstimateDoc, printContractDoc, printDetailedDoc } from '../utils/print'
+import { CM_ARTICLES, FEE_PAYMENT_MODELS } from '../constants/cmContract'
+import { printEstimateDoc, printContractDoc, printDetailedDoc, printCMDoc } from '../utils/print'
 
 const dayMs = 86400000
 const isoDate = (d) => d.toISOString().split('T')[0]
@@ -28,11 +29,18 @@ const pickTemplate = (areaText) => {
   return '아파트 올수리 (33평 표준)'
 }
 
-const STEPS = [
+const STEPS_STD = [
   { key: 'client',  label: '1. 고객',  desc: '누구의 공사인가요?' },
   { key: 'work',    label: '2. 공사',  desc: '어떤 공사인가요?' },
   { key: 'items',   label: '3. 견적',  desc: '무엇을 할까요?' },
   { key: 'pay',     label: '4. 결제',  desc: '대금은 어떻게?' },
+  { key: 'done',    label: '5. 완료',  desc: '저장 · 출력' },
+]
+const STEPS_CM = [
+  { key: 'client',  label: '1. 발주자', desc: '누구의 공사인가요?' },
+  { key: 'work',    label: '2. 공사',  desc: '어떤 공사인가요?' },
+  { key: 'items',   label: '3. 감리비', desc: '얼마 받으실 건가요?' },
+  { key: 'pay',     label: '4. 결제',  desc: '단계별 입금 일정' },
   { key: 'done',    label: '5. 완료',  desc: '저장 · 출력' },
 ]
 
@@ -119,6 +127,14 @@ export default function QuickStart() {
   const documents = get('documents')
 
   const [step, setStep] = useState(0)
+  // 'standard'(도급) | 'cm'(감리)
+  const [contractType, setContractType] = useState('standard')
+  const STEPS = contractType === 'cm' ? STEPS_CM : STEPS_STD
+
+  // CM 감리 모드 전용 상태
+  const [cmFee, setCmFee] = useState(5000000)
+  const [cmModel, setCmModel] = useState('standard')
+  const [cmStages, setCmStages] = useState(() => FEE_PAYMENT_MODELS.standard.stages.map(s => ({ ...s, date: '' })))
 
   // Step 1: Client
   const [existingClientId, setExistingClientId] = useState('')
@@ -176,23 +192,38 @@ export default function QuickStart() {
   }
 
   // 단계별 검증
+  const cmTotalPct = cmStages.reduce((s, x) => s + (Number(x.pct) || 0), 0)
+
   const canNext = () => {
     if (step === 0) return !!client.name.trim()
     if (step === 1) return !!work.workName.trim()
-    if (step === 2) return parsedItems.length > 0
-    if (step === 3) return (pay.pay1 + pay.pay2 + pay.pay3 + pay.pay4) === 100
+    if (contractType === 'cm') {
+      if (step === 2) return Number(cmFee) > 0
+      if (step === 3) return cmTotalPct === 100
+    } else {
+      if (step === 2) return parsedItems.length > 0
+      if (step === 3) return (pay.pay1 + pay.pay2 + pay.pay3 + pay.pay4) === 100
+    }
     return true
   }
 
   const next = () => {
     if (!canNext()) {
-      const msg = [
+      const msgStd = [
         '고객명을 입력하세요',
         '공사명을 입력하세요',
         '견적 항목을 적어주세요',
         `결제 비율 합계가 100%가 되어야 합니다 (현재 ${pay.pay1 + pay.pay2 + pay.pay3 + pay.pay4}%)`,
         ''
-      ][step]
+      ]
+      const msgCm = [
+        '발주자(고객)명을 입력하세요',
+        '공사명을 입력하세요',
+        '감리비를 0원보다 크게 입력하세요',
+        `결제 비율 합계가 100%여야 합니다 (현재 ${cmTotalPct}%)`,
+        ''
+      ]
+      const msg = (contractType === 'cm' ? msgCm : msgStd)[step]
       if (msg) { showToast(msg, 'error'); return }
     }
     if (step === 3) saveAll()
@@ -227,53 +258,76 @@ export default function QuickStart() {
 
     // 프로젝트 자동 생성
     const projectId = uid()
+    const projectAmount = contractType === 'cm' ? cmFee : conTotal
     const newProject = {
       id: projectId, name: work.workName, clientId,
-      type: '주거-아파트', status: '준비',
+      type: contractType === 'cm' ? '주거-CM감리' : '주거-아파트',
+      status: '준비',
       startDate: work.startDate, endDate: work.endDate,
-      area: work.area, amount: conTotal,
-      progress: 0, memo: ''
+      area: work.area, amount: projectAmount,
+      progress: 0, memo: contractType === 'cm' ? 'CM for Fee 감리 계약' : ''
     }
     set('projects', [newProject, ...projects])
 
-    // 문서(견적서) 자동 생성 — 공종별로 섹션 분리
-    const groups = {}
-    parsedItems.forEach(it => {
-      if (!groups[it.workType]) groups[it.workType] = []
-      const ex = it.price || 0
-      const con = Math.round(ex * (1 + margin / 100))
-      const exSp = splitUnit(ex, it.workType, it.name)
-      const conSp = splitUnit(con, it.workType, it.name)
-      groups[it.workType].push({
-        name: it.name, spec: it.spec || '', qty: it.qty || 1, unit: it.unit || '식',
-        exMat: exSp.mat, exLab: exSp.lab, exExp: exSp.exp,
-        conMat: conSp.mat, conLab: conSp.lab, conExp: conSp.exp,
+    // 문서 생성 — 모드에 따라 분기
+    let doc
+    if (contractType === 'cm') {
+      // CM 감리 계약서 자동 생성
+      const cmDocs = get('cmContracts') || []
+      doc = {
+        id: uid(),
+        clientId, projectId,
+        clientName: client.name, clientPhone: client.phone, clientAddress: client.address,
+        workName: work.workName, workLocation: client.address || '', area: work.area,
+        date: today(), startDate: work.startDate, endDate: work.endDate,
+        fee: cmFee, stages: cmStages,
+        special: extraNotes,
+        note: '시작하기 마법사로 작성된 CM for Fee 계약',
+        updatedAt: new Date().toISOString(),
+        _kind: 'cm',
+      }
+      set('cmContracts', [doc, ...cmDocs])
+    } else {
+      // 일반 도급 견적서 자동 생성 — 공종별 섹션 분리
+      const groups = {}
+      parsedItems.forEach(it => {
+        if (!groups[it.workType]) groups[it.workType] = []
+        const ex = it.price || 0
+        const con = Math.round(ex * (1 + margin / 100))
+        const exSp = splitUnit(ex, it.workType, it.name)
+        const conSp = splitUnit(con, it.workType, it.name)
+        groups[it.workType].push({
+          name: it.name, spec: it.spec || '', qty: it.qty || 1, unit: it.unit || '식',
+          exMat: exSp.mat, exLab: exSp.lab, exExp: exSp.exp,
+          conMat: conSp.mat, conLab: conSp.lab, conExp: conSp.exp,
+        })
       })
-    })
-    const sections = Object.entries(groups).map(([wt, items]) => ({
-      workType: wt, area: '', margin, items
-    }))
+      const sections = Object.entries(groups).map(([wt, items]) => ({
+        workType: wt, area: '', margin, items
+      }))
 
-    const docs = [...documents]
-    const docId = uid()
-    const number = `EST-${new Date().getFullYear()}-${String(docs.length + 1).padStart(3, '0')}`
-    const doc = {
-      id: docId, number, clientId, projectId,
-      date: today(),
-      workName: work.workName, workLocation: client.address || '', area: work.area,
-      period: { startDate: work.startDate, endDate: work.endDate },
-      startDate: work.startDate, endDate: work.endDate,
-      validity: '견적일로부터 30일',
-      conTotal, exTotal,
-      pay1: pay.pay1, pay2: pay.pay2, pay3: pay.pay3, pay4: pay.pay4,
-      pay1Date: payDates.pay1Date, pay2Date: payDates.pay2Date, pay3Date: payDates.pay3Date, pay4Date: payDates.pay4Date,
-      warranty: pay.warranty, warrantyPct: 0,
-      special: extraNotes,
-      note: '시작하기 마법사로 작성됨',
-      sections, extraItems: [], articles: CONTRACT_ARTICLES,
-      vat: false, paymentTerms: ''
+      const docs = [...documents]
+      const docId = uid()
+      const number = `EST-${new Date().getFullYear()}-${String(docs.length + 1).padStart(3, '0')}`
+      doc = {
+        id: docId, number, clientId, projectId,
+        date: today(),
+        workName: work.workName, workLocation: client.address || '', area: work.area,
+        period: { startDate: work.startDate, endDate: work.endDate },
+        startDate: work.startDate, endDate: work.endDate,
+        validity: '견적일로부터 30일',
+        conTotal, exTotal,
+        pay1: pay.pay1, pay2: pay.pay2, pay3: pay.pay3, pay4: pay.pay4,
+        pay1Date: payDates.pay1Date, pay2Date: payDates.pay2Date, pay3Date: payDates.pay3Date, pay4Date: payDates.pay4Date,
+        warranty: pay.warranty, warrantyPct: 0,
+        special: extraNotes,
+        note: '시작하기 마법사로 작성됨',
+        sections, extraItems: [], articles: CONTRACT_ARTICLES,
+        vat: false, paymentTerms: '',
+        _kind: 'standard',
+      }
+      set('documents', [doc, ...docs])
     }
-    set('documents', [doc, ...docs])
 
     // ━━━━━━━━━━ 자동 등록: 공정 스케줄 ━━━━━━━━━━
     let createdCount = { schedule: 0, calendar: 0, finance: 0 }
@@ -333,24 +387,37 @@ export default function QuickStart() {
       if (work.endDate) {
         events.push({ id: uid()+'_e', date: work.endDate, time: '14:00', title: `[준공검수] ${work.workName}`, category: '검수', projectId, memo: '준공 및 인수인계' })
       }
-      // 결제 일정
-      const payInfo = [
-        ['pay1Date', '계약금', pay.pay1],
-        ['pay2Date', '착수금', pay.pay2],
-        ['pay3Date', '중도금', pay.pay3],
-        ['pay4Date', '잔금', pay.pay4],
-      ]
-      payInfo.forEach(([key, label, pct], i) => {
-        const d = payDates[key]
-        if (d && pct > 0) {
-          const amt = Math.round(conTotal * pct / 100)
-          events.push({
-            id: uid() + '_p' + i, date: d, time: '10:00',
-            title: `[${label}] ${work.workName} ${(amt/10000).toLocaleString()}만원`,
-            category: '결제', projectId, memo: `${label} ${pct}% 입금일`
-          })
-        }
-      })
+      // 결제 일정 — 모드별
+      if (contractType === 'cm') {
+        cmStages.forEach((s, i) => {
+          if (s.date && (s.pct || 0) > 0) {
+            const amt = Math.round(cmFee * s.pct / 100)
+            events.push({
+              id: uid() + '_pcm' + i, date: s.date, time: '10:00',
+              title: `[감리비-${s.label}] ${work.workName} ${(amt/10000).toLocaleString()}만원`,
+              category: '결제', projectId, memo: `감리수수료 ${s.label} ${s.pct}% 입금일`
+            })
+          }
+        })
+      } else {
+        const payInfo = [
+          ['pay1Date', '계약금', pay.pay1],
+          ['pay2Date', '착수금', pay.pay2],
+          ['pay3Date', '중도금', pay.pay3],
+          ['pay4Date', '잔금', pay.pay4],
+        ]
+        payInfo.forEach(([key, label, pct], i) => {
+          const d = payDates[key]
+          if (d && pct > 0) {
+            const amt = Math.round(conTotal * pct / 100)
+            events.push({
+              id: uid() + '_p' + i, date: d, time: '10:00',
+              title: `[${label}] ${work.workName} ${(amt/10000).toLocaleString()}만원`,
+              category: '결제', projectId, memo: `${label} ${pct}% 입금일`
+            })
+          }
+        })
+      }
       if (events.length > 0) {
         set('schedules', [...events, ...schedules])
         createdCount.calendar = events.length
@@ -361,28 +428,45 @@ export default function QuickStart() {
     if (autoCreate.finance) {
       const finances = get('finances') || []
       const finItems = []
-      const payInfo = [
-        ['pay1Date', '계약금', pay.pay1],
-        ['pay2Date', '착수금', pay.pay2],
-        ['pay3Date', '중도금', pay.pay3],
-        ['pay4Date', '잔금', pay.pay4],
-      ]
-      payInfo.forEach(([key, label, pct], i) => {
-        // 결제일이 입력된 항목만 등록 (날짜 없으면 재무 보고서 왜곡 방지)
-        if (pct > 0 && payDates[key]) {
-          const amt = Math.round(conTotal * pct / 100)
-          finItems.push({
-            id: uid() + '_f' + i,
-            type: 'income',
-            date: payDates[key],
-            item: `${work.workName} ${label}`,
-            amount: amt,
-            projectId,
-            memo: `${label} ${pct}% (자동 등록 · 입금 확정 시 수입/지출에서 체크)`,
-            confirmed: false,
-          })
-        }
-      })
+      if (contractType === 'cm') {
+        cmStages.forEach((s, i) => {
+          if ((s.pct || 0) > 0 && s.date) {
+            const amt = Math.round(cmFee * s.pct / 100)
+            finItems.push({
+              id: uid() + '_fcm' + i,
+              type: 'income',
+              date: s.date,
+              item: `${work.workName} 감리비-${s.label}`,
+              amount: amt,
+              projectId,
+              memo: `CM 감리수수료 ${s.label} ${s.pct}% (자동 등록)`,
+              confirmed: false,
+            })
+          }
+        })
+      } else {
+        const payInfo = [
+          ['pay1Date', '계약금', pay.pay1],
+          ['pay2Date', '착수금', pay.pay2],
+          ['pay3Date', '중도금', pay.pay3],
+          ['pay4Date', '잔금', pay.pay4],
+        ]
+        payInfo.forEach(([key, label, pct], i) => {
+          if (pct > 0 && payDates[key]) {
+            const amt = Math.round(conTotal * pct / 100)
+            finItems.push({
+              id: uid() + '_f' + i,
+              type: 'income',
+              date: payDates[key],
+              item: `${work.workName} ${label}`,
+              amount: amt,
+              projectId,
+              memo: `${label} ${pct}% (자동 등록 · 입금 확정 시 수입/지출에서 체크)`,
+              confirmed: false,
+            })
+          }
+        })
+      }
       if (finItems.length > 0) {
         set('finances', [...finItems, ...finances])
         createdCount.finance = finItems.length
@@ -402,6 +486,26 @@ export default function QuickStart() {
       <div className="page-header">
         <h2>🚀 시작하기</h2>
         <button className="btn btn-outline btn-sm" onClick={() => navigate('/')}>닫기</button>
+      </div>
+
+      {/* 계약 형태 선택 */}
+      <div style={{ display: 'flex', gap: 6, marginBottom: 16, padding: 4, background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 10 }}>
+        <button type="button" onClick={() => setContractType('standard')}
+          style={{ flex: 1, padding: '10px 14px', borderRadius: 8, border: 'none',
+            background: contractType === 'standard' ? '#111' : 'transparent',
+            color: contractType === 'standard' ? '#fff' : '#555',
+            fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+          📄 도급 견적
+          <div style={{ fontSize: 10, fontWeight: 400, marginTop: 2, opacity: 0.85 }}>전체 공사비를 일괄 청구</div>
+        </button>
+        <button type="button" onClick={() => setContractType('cm')}
+          style={{ flex: 1, padding: '10px 14px', borderRadius: 8, border: 'none',
+            background: contractType === 'cm' ? '#111' : 'transparent',
+            color: contractType === 'cm' ? '#fff' : '#555',
+            fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+          📜 CM 감리 (Fee)
+          <div style={{ fontSize: 10, fontWeight: 400, marginTop: 2, opacity: 0.85 }}>실비는 고객이 직접, 감리비만</div>
+        </button>
       </div>
 
       {/* Stepper — 데스크톱: 5개 가로 / 모바일: 진행바+현재단계만 */}
@@ -501,7 +605,45 @@ export default function QuickStart() {
       )}
 
       {/* Step 2: Items */}
-      {step === 2 && (
+      {step === 2 && contractType === 'cm' && (
+        <div className="card" style={{ border: '1.5px solid #111' }}>
+          <div className="card-header" style={{ background: '#111', color: '#fff', borderRadius: '16px 16px 0 0' }}>
+            <h3 style={{ color: '#fff' }}>3단계 · 감리수수료 (Fee)</h3>
+            <span style={{ fontSize: 11, color: '#ccc' }}>실비는 갑이 직접 결제</span>
+          </div>
+          <div className="card-body">
+            <div style={{ marginBottom: 16, padding: 14, background: '#fafafa', borderRadius: 8 }}>
+              <div style={{ fontSize: 12, color: '#666', marginBottom: 6 }}>총 감리수수료 (공급가액)</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                <input type="number" value={cmFee} onChange={e => setCmFee(Number(e.target.value))} step={100000}
+                  style={{ flex: 1, padding: '12px 14px', border: '1.5px solid #111', borderRadius: 6, fontSize: 20, fontWeight: 800, textAlign: 'right' }} />
+                <span>원</span>
+              </div>
+              <div style={{ fontSize: 11, color: '#888', marginTop: 6 }}>VAT 10%: {fmt(Math.round(cmFee * 0.1))}원 · VAT 포함 {fmt(cmFee + Math.round(cmFee * 0.1))}원</div>
+            </div>
+            <label style={{ fontWeight: 600, fontSize: 13, marginBottom: 6, display: 'block' }}>결제 방식</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {Object.entries(FEE_PAYMENT_MODELS).map(([k, v]) => (
+                <button key={k} type="button" onClick={() => {
+                  setCmModel(k)
+                  setCmStages(FEE_PAYMENT_MODELS[k].stages.map(s => ({ ...s, date: '' })))
+                }}
+                  style={{ padding: '8px 14px', borderRadius: 6,
+                    border: '1.5px solid ' + (cmModel === k ? '#111' : '#d4d4d4'),
+                    background: cmModel === k ? '#111' : '#fff',
+                    color: cmModel === k ? '#fff' : '#333', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ marginTop: 14, padding: '10px 12px', background: '#fafafa', borderRadius: 8, fontSize: 12, color: '#555', lineHeight: 1.6 }}>
+              ⚠ 실비(자재·시공·외주)는 <strong>공정마다 상이</strong>합니다. 각 공정 진행 시 시공사·자재상이 부르는 금액대로 갑(고객)이 직접 입금합니다.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step === 2 && contractType === 'standard' && (
         <div className="card" style={{ border: '1.5px solid #111' }}>
           <div className="card-header" style={{ background: '#111', color: '#fff', borderRadius: '16px 16px 0 0' }}>
             <h3 style={{ color: '#fff' }}>3단계 · 견적 항목</h3>
@@ -612,7 +754,82 @@ export default function QuickStart() {
       )}
 
       {/* Step 3: Pay */}
-      {step === 3 && (
+      {step === 3 && contractType === 'cm' && (
+        <>
+        <div className="card">
+          <div className="card-header"><h3>4단계 · 감리비 단계별 입금일</h3></div>
+          <div className="card-body">
+            <div style={{ marginBottom: 14, padding: 12, background: '#111', color: '#fff', borderRadius: 8 }}>
+              <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 4 }}>총 감리수수료</div>
+              <div style={{ fontSize: 22, fontWeight: 800 }}>{fmt(cmFee)}원 <span style={{ fontSize: 11, opacity: 0.7 }}>(VAT 별도)</span></div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              {cmStages.map((s, i) => (
+                <div key={i} style={{ padding: 12, border: '1px solid #e5e5e5', borderRadius: 8 }}>
+                  <input value={s.label || ''} onChange={e => {
+                    const ns = cmStages.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x)
+                    setCmStages(ns)
+                  }} style={{ width: '100%', padding: '6px 8px', border: '1px solid #d4d4d4', borderRadius: 4, fontSize: 13, fontWeight: 600, marginBottom: 6 }} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: 13, fontWeight: 700 }}>{fmt(Math.round(cmFee * (s.pct || 0) / 100))}원</span>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <input type="number" value={s.pct || 0} onChange={e => {
+                        const ns = cmStages.map((x, idx) => idx === i ? { ...x, pct: Number(e.target.value) } : x)
+                        setCmStages(ns)
+                      }} style={{ width: 60, padding: '6px 8px', border: '1px solid #d4d4d4', borderRadius: 4, fontSize: 13, textAlign: 'right' }} />
+                      <span style={{ fontSize: 12 }}>%</span>
+                    </div>
+                  </div>
+                  <input type="date" value={s.date || ''} onChange={e => {
+                    const ns = cmStages.map((x, idx) => idx === i ? { ...x, date: e.target.value } : x)
+                    setCmStages(ns)
+                  }} style={{ width: '100%', padding: '6px 8px', border: '1px solid #d4d4d4', borderRadius: 4, fontSize: 12, boxSizing: 'border-box' }} />
+                  <div style={{ fontSize: 10, color: '#888', marginTop: 4 }}>{s.when || ''}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ marginTop: 10, fontSize: 12, color: cmTotalPct === 100 ? '#666' : '#c00' }}>
+              비율 합계: <strong>{cmTotalPct}%</strong> (100%가 되도록)
+            </div>
+            <div className="form-group" style={{ marginTop: 16 }}>
+              <label>특약사항 (선택)</label>
+              <textarea rows={2} value={extraNotes} onChange={e => setExtraNotes(e.target.value)} placeholder="별도로 약정할 사항이 있으면 작성" />
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header"><h3>🔗 자동 등록 옵션</h3>
+            <span style={{ fontSize: 11, color: '#888' }}>저장 시 함께 만들어집니다</span>
+          </div>
+          <div className="card-body">
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', border: autoCreate.schedule ? '1.5px solid #111' : '1px solid #e5e5e5', borderRadius: 8, marginBottom: 8, cursor: 'pointer', background: autoCreate.schedule ? '#fafafa' : '#fff' }}>
+              <input type="checkbox" checked={autoCreate.schedule} onChange={e => setAutoCreate({ ...autoCreate, schedule: e.target.checked })} style={{ width: 18, height: 18, accentColor: '#111' }} />
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>📊 공정 스케줄 (간트차트)</div>
+                <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>평수 자동 매칭 → "<strong>{pickTemplate(work.area)}</strong>" 적용 (감리 일정 관리용)</div>
+              </div>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', border: autoCreate.calendar ? '1.5px solid #111' : '1px solid #e5e5e5', borderRadius: 8, marginBottom: 8, cursor: 'pointer', background: autoCreate.calendar ? '#fafafa' : '#fff' }}>
+              <input type="checkbox" checked={autoCreate.calendar} onChange={e => setAutoCreate({ ...autoCreate, calendar: e.target.checked })} style={{ width: 18, height: 18, accentColor: '#111' }} />
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>📅 일정 캘린더</div>
+                <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>착공·준공 + 감리비 결제일 자동 등록</div>
+              </div>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', border: autoCreate.finance ? '1.5px solid #111' : '1px solid #e5e5e5', borderRadius: 8, cursor: 'pointer', background: autoCreate.finance ? '#fafafa' : '#fff' }}>
+              <input type="checkbox" checked={autoCreate.finance} onChange={e => setAutoCreate({ ...autoCreate, finance: e.target.checked })} style={{ width: 18, height: 18, accentColor: '#111' }} />
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>💰 재무 (감리비 수입 예상)</div>
+                <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>감리비 단계 {cmStages.filter(s => s.pct > 0).length}건 → 수입 예상으로 등록</div>
+              </div>
+            </label>
+          </div>
+        </div>
+        </>
+      )}
+
+      {step === 3 && contractType === 'standard' && (
         <>
         <div className="card">
           <div className="card-header"><h3>4단계 · 대금 지급 조건</h3></div>
@@ -698,12 +915,14 @@ export default function QuickStart() {
           <div className="card-body">
             <div style={{ padding: 16, background: '#fafafa', borderRadius: 8, marginBottom: 16 }}>
               <div style={{ fontSize: 13, marginBottom: 8 }}>
-                <strong>{savedDoc.number}</strong> · {savedDoc.workName}
+                <strong>{savedDoc.number || (savedDoc._kind === 'cm' ? 'CM 감리' : '문서')}</strong> · {savedDoc.workName}
               </div>
               <div style={{ fontSize: 13, color: '#555', lineHeight: 1.8 }}>
                 ✓ <strong>고객</strong> 등록: {client.name}<br />
                 ✓ <strong>프로젝트</strong> 등록: {work.workName}<br />
-                ✓ <strong>견적서</strong> 작성: {savedDoc.number} ({fmt(conTotal)}원, {parsedItems.length}건/{Object.keys(parsedItems.reduce((g,i)=>{g[i.workType]=1;return g}, {})).length}개 공종)<br />
+                {savedDoc._kind === 'cm'
+                  ? <>✓ <strong>CM 감리 계약서</strong> 작성: 감리비 {fmt(cmFee)}원 (실비 별도 · 고객 직접)<br /></>
+                  : <>✓ <strong>견적서</strong> 작성: {savedDoc.number} ({fmt(conTotal)}원, {parsedItems.length}건/{Object.keys(parsedItems.reduce((g,i)=>{g[i.workType]=1;return g}, {})).length}개 공종)<br /></>}
                 {savedDoc._autoCreated?.schedule > 0 && <>✓ <strong>공정 스케줄</strong>: {savedDoc._autoCreated.schedule}개 공정 자동 생성<br /></>}
                 {savedDoc._autoCreated?.calendar > 0 && <>✓ <strong>일정 캘린더</strong>: {savedDoc._autoCreated.calendar}건 자동 등록<br /></>}
                 {savedDoc._autoCreated?.finance > 0 && <>✓ <strong>재무</strong>: 수입 예상 {savedDoc._autoCreated.finance}건 자동 등록<br /></>}
@@ -712,14 +931,20 @@ export default function QuickStart() {
 
             <div style={{ fontWeight: 700, marginBottom: 8 }}>📄 지금 출력할 수 있어요</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 24 }}>
-              <button className="btn btn-primary" onClick={() => printEstimateDoc(savedDoc, settings, clientObj)}>🖨 견적서 출력</button>
-              <button className="btn btn-outline" onClick={() => printDetailedDoc(savedDoc, settings, clientObj)}>📋 상세견적 출력</button>
-              <button className="btn btn-outline" onClick={() => printContractDoc(savedDoc, settings, clientObj)}>📜 계약서 출력</button>
+              {savedDoc?._kind === 'cm' ? (
+                <button className="btn btn-primary" onClick={() => printCMDoc(savedDoc, settings, clientObj)}>📜 CM 감리 계약서 출력</button>
+              ) : (
+                <>
+                  <button className="btn btn-primary" onClick={() => printEstimateDoc(savedDoc, settings, clientObj)}>🖨 견적서 출력</button>
+                  <button className="btn btn-outline" onClick={() => printDetailedDoc(savedDoc, settings, clientObj)}>📋 상세견적 출력</button>
+                  <button className="btn btn-outline" onClick={() => printContractDoc(savedDoc, settings, clientObj)}>📜 계약서 출력</button>
+                </>
+              )}
             </div>
 
             <div style={{ fontWeight: 700, marginBottom: 8 }}>➡ 다음에 무엇을 하실래요?</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-              <button className="btn btn-outline" style={{ padding: '14px', textAlign: 'left' }} onClick={() => { setStep(0); setExistingClientId(''); setClient({name:'',phone:'',address:''}); setWork({workName:'',area:'',startDate:today(),endDate:''}); setChatInput(''); setEditedItems(null); setMargin(25); setPayDates({pay1Date:'',pay2Date:'',pay3Date:'',pay4Date:''}); setExtraNotes(''); setSavedDoc(null) }}>
+              <button className="btn btn-outline" style={{ padding: '14px', textAlign: 'left' }} onClick={() => { setStep(0); setContractType('standard'); setExistingClientId(''); setClient({name:'',phone:'',address:''}); setWork({workName:'',area:'',startDate:today(),endDate:''}); setChatInput(''); setEditedItems(null); setMargin(25); setPayDates({pay1Date:'',pay2Date:'',pay3Date:'',pay4Date:''}); setExtraNotes(''); setCmFee(5000000); setCmModel('standard'); setCmStages(FEE_PAYMENT_MODELS.standard.stages.map(s => ({ ...s, date: '' }))); setSavedDoc(null) }}>
                 <div style={{ fontWeight: 700 }}>🚀 또 다른 견적 만들기</div>
                 <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>처음부터 새로 시작</div>
               </button>
@@ -727,9 +952,9 @@ export default function QuickStart() {
                 <div style={{ fontWeight: 700 }}>💰 입금·지출 관리</div>
                 <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>이 견적서의 결제 추적</div>
               </button>
-              <button className="btn btn-outline" style={{ padding: '14px', textAlign: 'left' }} onClick={() => navigate(`/documents/${savedDoc.id}`)}>
-                <div style={{ fontWeight: 700 }}>✏ 견적서 수정</div>
-                <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>항목 추가·금액 변경</div>
+              <button className="btn btn-outline" style={{ padding: '14px', textAlign: 'left' }} onClick={() => navigate(savedDoc?._kind === 'cm' ? '/cm-fee' : `/documents/${savedDoc.id}`)}>
+                <div style={{ fontWeight: 700 }}>{savedDoc?._kind === 'cm' ? '✏ CM 계약 수정' : '✏ 견적서 수정'}</div>
+                <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>{savedDoc?._kind === 'cm' ? '감리비·단계 변경' : '항목 추가·금액 변경'}</div>
               </button>
               <button className="btn btn-outline" style={{ padding: '14px', textAlign: 'left' }} onClick={() => navigate('/construction-schedule')}>
                 <div style={{ fontWeight: 700 }}>📊 공정 스케줄</div>
