@@ -386,6 +386,16 @@ export default function Documents() {
         </div>
       </div>
 
+      {/* 마법사 안내 — 처음 사용자라면 시작하기로 유도 */}
+      {!editId && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 14px', marginBottom: 14, background: '#fafafa', border: '1px dashed #111', borderRadius: 8, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 13, color: '#444' }}>
+            💡 처음 사용하시거나 빠르게 만들고 싶으면 <strong>시작하기 마법사</strong>가 더 쉽습니다 (5단계로 고객·프로젝트·일정·재무까지 자동 연결).
+          </div>
+          <button className="btn btn-outline btn-sm" onClick={() => navigate('/start')}>🚀 마법사로 만들기</button>
+        </div>
+      )}
+
       {/* 입력 모드 바 */}
       <div style={{ padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 10, marginBottom: 16 }}>
       <div style={{ fontSize: 11, color: '#666', marginBottom: 8 }}>

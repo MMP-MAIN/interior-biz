@@ -30,9 +30,13 @@ export default function DocList() {
   })
 
   const deleteDoc = (id) => {
-    if (!confirm('이 문서를 삭제하시겠습니까?')) return
+    if (!confirm('이 문서를 삭제하시겠습니까?\n관련 입금·지출 추적 기록도 함께 삭제됩니다.')) return
+    const dx = get('docExpenses') || []
+    const di = get('docIncomes') || []
     set('documents', documents.filter(d => d.id !== id))
-    showToast('문서 삭제 완료')
+    set('docExpenses', dx.filter(x => x.docId !== id))
+    set('docIncomes', di.filter(x => x.docId !== id))
+    showToast('문서·입출금 기록 삭제 완료')
   }
 
   // 기존 문서를 복사해 새 문서 작성 화면으로 이동

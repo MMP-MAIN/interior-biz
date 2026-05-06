@@ -85,18 +85,47 @@ export default function Projects() {
     showToast(`프로젝트 ${editId ? '수정' : '생성'} 완료`)
   }
 
+  // 프로젝트 삭제 시 연관 데이터(견적서/일정/공정/재무/지출) cascade 정리
+  const cascadeDeleteProjects = (pidList) => {
+    const docs = get('documents') || []
+    const schs = get('schedules') || []
+    const cs = get('constructionSchedules') || []
+    const fins = get('finances') || []
+    const dx = get('docExpenses') || []
+    const di = get('docIncomes') || []
+    const removedDocIds = docs.filter(d => pidList.includes(d.projectId)).map(d => d.id)
+    set('projects', projects.filter(p => !pidList.includes(p.id)))
+    set('documents', docs.filter(d => !pidList.includes(d.projectId)))
+    set('schedules', schs.filter(s => !pidList.includes(s.projectId)))
+    set('constructionSchedules', cs.filter(s => !pidList.includes(s.projectId)))
+    set('finances', fins.filter(f => !pidList.includes(f.projectId)))
+    set('docExpenses', dx.filter(x => !removedDocIds.includes(x.docId)))
+    set('docIncomes', di.filter(x => !removedDocIds.includes(x.docId)))
+    return { docs: removedDocIds.length }
+  }
+
   const deleteProject = (id) => {
-    if (!confirm('이 프로젝트를 삭제하시겠습니까?')) return
-    set('projects', projects.filter(p => p.id !== id))
-    showToast('프로젝트 삭제 완료')
+    const docs = get('documents') || []
+    const docCount = docs.filter(d => d.projectId === id).length
+    const msg = docCount > 0
+      ? `이 프로젝트를 삭제하시겠습니까?\n연결된 견적서 ${docCount}건과 일정·재무·지출 데이터도 함께 삭제됩니다.`
+      : '이 프로젝트를 삭제하시겠습니까?'
+    if (!confirm(msg)) return
+    cascadeDeleteProjects([id])
+    showToast('프로젝트와 연관 데이터 삭제 완료')
   }
 
   const deleteSelectedProjects = () => {
     if (selectedPids.length === 0) return
-    if (!confirm(`선택한 ${selectedPids.length}건을 삭제하시겠습니까?`)) return
-    set('projects', projects.filter(p => !selectedPids.includes(p.id)))
+    const docs = get('documents') || []
+    const docCount = docs.filter(d => selectedPids.includes(d.projectId)).length
+    const msg = docCount > 0
+      ? `선택한 ${selectedPids.length}건과 연결된 견적서 ${docCount}건·일정·재무를 모두 삭제하시겠습니까?`
+      : `선택한 ${selectedPids.length}건을 삭제하시겠습니까?`
+    if (!confirm(msg)) return
+    cascadeDeleteProjects(selectedPids)
     setSelectedPids([])
-    showToast('선택한 프로젝트 삭제 완료')
+    showToast('선택한 프로젝트와 연관 데이터 삭제 완료')
   }
 
   // 고객 목록
@@ -131,27 +160,31 @@ export default function Projects() {
 
   const deleteClient = (id) => {
     const c = clients.find(x => x.id === id)
-    const rel = projects.filter(p => p.clientId === id)
-    const msg = rel.length > 0
-      ? `[${c?.name}] 고객 삭제합니다.\n연결된 프로젝트 ${rel.length}건도 함께 삭제됩니다. 계속?`
+    const relProjects = projects.filter(p => p.clientId === id)
+    const docs = get('documents') || []
+    const relDocs = docs.filter(d => d.clientId === id || relProjects.some(p => p.id === d.projectId))
+    const msg = (relProjects.length + relDocs.length) > 0
+      ? `[${c?.name}] 고객 삭제 시:\n· 연결 프로젝트 ${relProjects.length}건\n· 연결 견적서 ${relDocs.length}건\n· 관련 일정/재무/지출 모두 함께 삭제됩니다.\n\n계속하시겠습니까?`
       : `[${c?.name}] 고객을 삭제하시겠습니까?`
     if (!confirm(msg)) return
+    if (relProjects.length > 0) cascadeDeleteProjects(relProjects.map(p => p.id))
     set('clients', clients.filter(x => x.id !== id))
-    if (rel.length > 0) set('projects', projects.filter(p => p.clientId !== id))
-    showToast('고객 삭제 완료')
+    showToast('고객과 연관 데이터 삭제 완료')
   }
 
   const deleteSelectedClients = () => {
     if (selectedCids.length === 0) return
-    const relTotal = projects.filter(p => selectedCids.includes(p.clientId)).length
-    const msg = relTotal > 0
-      ? `선택한 고객 ${selectedCids.length}명을 삭제합니다.\n연결된 프로젝트 ${relTotal}건도 함께 삭제됩니다. 계속?`
+    const relProjects = projects.filter(p => selectedCids.includes(p.clientId))
+    const docs = get('documents') || []
+    const relDocs = docs.filter(d => selectedCids.includes(d.clientId) || relProjects.some(p => p.id === d.projectId))
+    const msg = (relProjects.length + relDocs.length) > 0
+      ? `선택한 고객 ${selectedCids.length}명 삭제 시:\n· 프로젝트 ${relProjects.length}건\n· 견적서 ${relDocs.length}건\n· 일정·재무·지출 데이터도 모두 삭제됩니다.\n\n계속하시겠습니까?`
       : `선택한 고객 ${selectedCids.length}명을 삭제하시겠습니까?`
     if (!confirm(msg)) return
+    if (relProjects.length > 0) cascadeDeleteProjects(relProjects.map(p => p.id))
     set('clients', clients.filter(c => !selectedCids.includes(c.id)))
-    if (relTotal > 0) set('projects', projects.filter(p => !selectedCids.includes(p.clientId)))
     setSelectedCids([])
-    showToast('선택한 고객 삭제 완료')
+    showToast('선택한 고객과 연관 데이터 삭제 완료')
   }
 
   return (

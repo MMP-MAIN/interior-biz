@@ -180,12 +180,19 @@ export default function QuickStart() {
     if (step === 0) return !!client.name.trim()
     if (step === 1) return !!work.workName.trim()
     if (step === 2) return parsedItems.length > 0
+    if (step === 3) return (pay.pay1 + pay.pay2 + pay.pay3 + pay.pay4) === 100
     return true
   }
 
   const next = () => {
     if (!canNext()) {
-      const msg = ['고객명을 입력하세요','공사명을 입력하세요','견적 항목을 적어주세요','',''][step]
+      const msg = [
+        '고객명을 입력하세요',
+        '공사명을 입력하세요',
+        '견적 항목을 적어주세요',
+        `결제 비율 합계가 100%가 되어야 합니다 (현재 ${pay.pay1 + pay.pay2 + pay.pay3 + pay.pay4}%)`,
+        ''
+      ][step]
       if (msg) { showToast(msg, 'error'); return }
     }
     if (step === 3) saveAll()
@@ -275,6 +282,17 @@ export default function QuickStart() {
       const tpl = SCHEDULE_TEMPLATES[tplKey] || []
       let base = parseDateISO(work.startDate) || new Date()
       const newPhases = []
+      // duration-1만큼 일요일 빼고 더하는 헬퍼 (시작일은 이미 비-일요일이라고 가정)
+      const endFromStart = (start, dur) => {
+        if (dur <= 1) return new Date(start)
+        let d = new Date(start)
+        let added = 1
+        while (added < dur) {
+          d = addDays(d, 1)
+          if (d.getDay() !== 0) added++
+        }
+        return d
+      }
       tpl.forEach((p, idx) => {
         let st
         if (p.dependsOn === -1 || newPhases.length === 0) {
@@ -288,7 +306,7 @@ export default function QuickStart() {
             st = next
           } else st = new Date(base)
         }
-        const end = addBizDays(st, p.duration - 1)
+        const end = endFromStart(st, p.duration)
         newPhases.push({
           id: uid() + idx, name: p.name, color: p.color || '#555',
           startDate: isoDate(st), endDate: isoDate(end),
@@ -350,12 +368,13 @@ export default function QuickStart() {
         ['pay4Date', '잔금', pay.pay4],
       ]
       payInfo.forEach(([key, label, pct], i) => {
-        if (pct > 0) {
+        // 결제일이 입력된 항목만 등록 (날짜 없으면 재무 보고서 왜곡 방지)
+        if (pct > 0 && payDates[key]) {
           const amt = Math.round(conTotal * pct / 100)
           finItems.push({
             id: uid() + '_f' + i,
             type: 'income',
-            date: payDates[key] || work.startDate || today(),
+            date: payDates[key],
             item: `${work.workName} ${label}`,
             amount: amt,
             projectId,
@@ -407,8 +426,8 @@ export default function QuickStart() {
         })}
       </div>
 
-      {/* 모바일 stepper — 진행바 + 단계 표시 */}
-      <div className="qs-stepper-mobile" style={{ display: 'none', marginBottom: 16 }}>
+      {/* 모바일 stepper — 진행바 + 단계 표시 (CSS 미디어쿼리로 토글) */}
+      <div className="qs-stepper-mobile" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
           <div style={{ fontWeight: 700, fontSize: 16 }}>{STEPS[step].label}</div>
           <div style={{ fontSize: 12, color: '#666' }}>{step + 1} / {STEPS.length}</div>
