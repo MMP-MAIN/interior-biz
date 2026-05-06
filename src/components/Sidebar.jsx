@@ -7,6 +7,7 @@ const NAV_ITEMS = [
     { to: '/start', icon: '\u{1F680}', text: '시작하기' },
     { to: '/schedule', icon: '\u{1F4C5}', text: '일정' },
     { to: '/construction-schedule', icon: '\u{1F4CA}', text: '공정 스케줄' },
+    { to: '/expenses', icon: '\u{1F4B5}', text: '수입/지출' },
     { to: '/finance', icon: '\u{1F4B0}', text: '재무', adminOnly: true }
   ]},
   { label: '운영', items: [
@@ -15,7 +16,6 @@ const NAV_ITEMS = [
     { to: '/documents', icon: '\u{270F}', text: '견적 작성' },
     { to: '/cm-fee', icon: '\u{1F4DC}', text: 'CM 감리 계약' },
     { to: '/doc-list', icon: '\u{1F4C4}', text: '문서 보관함' },
-    { to: '/expenses', icon: '\u{1F4B5}', text: '수입/지출' },
     { to: '/vendors', icon: '\u{1F527}', text: '업체·자재' }
   ]},
   { label: '도구', items: [
