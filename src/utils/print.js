@@ -312,10 +312,14 @@ export function printContractDoc(doc, settings, client) {
   .article-title{font-weight:700;font-size:${base}pt;margin-bottom:1px;}
   .clause{padding-left:10px;font-size:${base}pt;line-height:1.3;margin-bottom:1px;}
   .extra{margin:4px 0;padding:4px 8px;background:#f9f9f9;border:1px solid #eee;border-radius:3px;font-size:${base}pt;line-height:1.3;}
-  .sign{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:6px;}
-  .sign-box{text-align:center;padding:6px;border:1px solid #999;border-radius:3px;}
-  .sign-box .role{font-size:${base - 1}pt;color:#666;margin-bottom:6px;}
-  .sign-box .name{border-top:1px solid #999;padding-top:4px;font-size:${base}pt;}
+  .sign-date{text-align:center;font-size:${base + 2}pt;font-weight:700;margin:8px 0 6px;}
+  .sign{display:grid;grid-template-columns:1fr 1fr;gap:8mm;margin-top:4px;}
+  .sign-box{padding:8px 10px;border:1px solid #111;border-radius:3px;}
+  .sign-box .role{text-align:center;font-size:${base + 1}pt;font-weight:700;border-bottom:1px solid #111;padding-bottom:4px;margin-bottom:6px;}
+  .sign-row{display:flex;align-items:flex-end;gap:6px;font-size:${base}pt;line-height:1.6;padding:2px 0;border-bottom:1px dotted #ccc;}
+  .sign-row .lbl{flex:0 0 60px;color:#555;font-weight:600;}
+  .sign-row .val{flex:1;min-height:14px;}
+  .sign-row .seal{flex:0 0 28px;text-align:center;font-weight:700;}
   .company-footer{margin-top:4px;text-align:center;font-size:${base - 1}pt;color:#666;}
   @page{margin:6mm 7mm;size:A4;}
   @media print { body{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .article,.sign-box{page-break-inside:avoid;} }
@@ -338,9 +342,21 @@ export function printContractDoc(doc, settings, client) {
   <div class="articles">
     ${processedArticles.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${(Array.isArray(art.clauses) ? art.clauses : [art]).map(c => `<div class="clause">${typeof c === 'string' ? c : (c.text || '')}</div>`).join('')}</div>`).join('')}
   </div>
+  <div class="sign-date">${doc.date ? doc.date.replace(/-/g, '. ') + '.' : '20    년    월    일'}</div>
   <div class="sign">
-    <div class="sign-box"><div class="role">도급인 (갑)</div><div class="name">${client.name || '_______________'} (인)</div></div>
-    <div class="sign-box"><div class="role">수급인 (을)</div><div class="name">${settings.company || '_______________'} (인)</div></div>
+    <div class="sign-box">
+      <div class="role">도급인 (갑)</div>
+      <div class="sign-row"><span class="lbl">주소</span><span class="val">${client.address || ''}</span></div>
+      <div class="sign-row"><span class="lbl">연락처</span><span class="val">${client.phone || ''}</span></div>
+      <div class="sign-row"><span class="lbl">성명</span><span class="val">${client.name || ''}</span><span class="seal">(인)</span></div>
+    </div>
+    <div class="sign-box">
+      <div class="role">수급인 (을)</div>
+      <div class="sign-row"><span class="lbl">상호</span><span class="val">${settings.company || ''}</span></div>
+      <div class="sign-row"><span class="lbl">주소</span><span class="val">${settings.address || ''}</span></div>
+      <div class="sign-row"><span class="lbl">사업자</span><span class="val">${settings.biznum || ''}</span></div>
+      <div class="sign-row"><span class="lbl">대표</span><span class="val">${settings.ceo || ''}</span><span class="seal">(인)</span></div>
+    </div>
   </div>
   <div class="company-footer">${settings.company || ''} | ${settings.phone || ''}</div>
   </body></html>`)
@@ -411,10 +427,14 @@ export function printCMDoc(doc, settings, client) {
   .article{break-inside:avoid;margin-bottom:4px;}
   .article-title{font-weight:700;font-size:${base}pt;margin-bottom:1px;}
   .clause{padding-left:10px;font-size:${base}pt;line-height:1.3;margin-bottom:1px;}
-  .sign{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:6px;}
-  .sign-box{text-align:center;padding:6px;border:1px solid #999;border-radius:3px;}
-  .sign-box .role{font-size:${base - 1}pt;color:#666;margin-bottom:6px;}
-  .sign-box .name{border-top:1px solid #999;padding-top:4px;font-size:${base}pt;}
+  .sign-date{text-align:center;font-size:${base + 2}pt;font-weight:700;margin:8px 0 6px;}
+  .sign{display:grid;grid-template-columns:1fr 1fr;gap:8mm;margin-top:4px;}
+  .sign-box{padding:8px 10px;border:1px solid #111;border-radius:3px;}
+  .sign-box .role{text-align:center;font-size:${base + 1}pt;font-weight:700;border-bottom:1px solid #111;padding-bottom:4px;margin-bottom:6px;}
+  .sign-row{display:flex;align-items:flex-end;gap:6px;font-size:${base}pt;line-height:1.6;padding:2px 0;border-bottom:1px dotted #ccc;}
+  .sign-row .lbl{flex:0 0 60px;color:#555;font-weight:600;}
+  .sign-row .val{flex:1;min-height:14px;}
+  .sign-row .seal{flex:0 0 28px;text-align:center;font-weight:700;}
   .company-footer{margin-top:4px;text-align:center;font-size:${base - 1}pt;color:#666;}
   @page{margin:6mm 7mm;size:A4;}
   @media print { body{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .article,.sign-box{page-break-inside:avoid;} }
@@ -439,9 +459,21 @@ export function printCMDoc(doc, settings, client) {
   <div class="articles">
     ${processed.map((art, i) => `<div class="article"><div class="article-title">제${i + 1}조 (${art.title})</div>${(Array.isArray(art.clauses) ? art.clauses : [art]).map(c => `<div class="clause">${typeof c === 'string' ? c : (c.text || '')}</div>`).join('')}</div>`).join('')}
   </div>
+  <div class="sign-date">${doc.date ? doc.date.replace(/-/g, '. ') + '.' : '20    년    월    일'}</div>
   <div class="sign">
-    <div class="sign-box"><div class="role">발주자 (갑)</div><div class="name">${client.name || '_______________'} (인)</div></div>
-    <div class="sign-box"><div class="role">CM·감리자 (을)</div><div class="name">${settings.company || '_______________'} (인)</div></div>
+    <div class="sign-box">
+      <div class="role">발주자 (갑)</div>
+      <div class="sign-row"><span class="lbl">주소</span><span class="val">${client.address || ''}</span></div>
+      <div class="sign-row"><span class="lbl">연락처</span><span class="val">${client.phone || ''}</span></div>
+      <div class="sign-row"><span class="lbl">성명</span><span class="val">${client.name || ''}</span><span class="seal">(인)</span></div>
+    </div>
+    <div class="sign-box">
+      <div class="role">CM · 감리자 (을)</div>
+      <div class="sign-row"><span class="lbl">상호</span><span class="val">${settings.company || ''}</span></div>
+      <div class="sign-row"><span class="lbl">주소</span><span class="val">${settings.address || ''}</span></div>
+      <div class="sign-row"><span class="lbl">사업자</span><span class="val">${settings.biznum || ''}</span></div>
+      <div class="sign-row"><span class="lbl">대표</span><span class="val">${settings.ceo || ''}</span><span class="seal">(인)</span></div>
+    </div>
   </div>
   <div class="company-footer">${settings.company || ''} | ${settings.phone || ''}</div>
   </body></html>`)

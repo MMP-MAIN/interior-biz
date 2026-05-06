@@ -12,15 +12,38 @@ export default function Expenses() {
   const { showToast } = useToast()
 
   const documents = get('documents')
+  const cmContracts = get('cmContracts') || []
   const docExpenses = get('docExpenses')
   const finances = get('finances')
   const projects = get('projects')
   const clients = get('clients')
 
+  // CM 감리 계약을 doc 형태로 변환 (Expenses 호환)
+  const cmAsDoc = (cm) => {
+    const stages = cm.stages || []
+    return {
+      ...cm,
+      number: 'CM-' + String(cm.id || '').slice(-6),
+      workName: cm.workName,
+      conTotal: Number(cm.fee) || 0,
+      sections: [], extraItems: [],
+      pay1: stages[0]?.pct || 0, pay2: stages[1]?.pct || 0,
+      pay3: stages[2]?.pct || 0, pay4: stages[3]?.pct || 0,
+      pay1Date: stages[0]?.date || '', pay2Date: stages[1]?.date || '',
+      pay3Date: stages[2]?.date || '', pay4Date: stages[3]?.date || '',
+      _stageLabels: stages.map(s => s.label || ''),
+      _kind: 'cm',
+    }
+  }
+  const allDocs = [
+    ...documents,
+    ...cmContracts.map(cmAsDoc),
+  ]
+
   const [selectedDocId, setSelectedDocId] = useState(docId || '')
   const [showVat, setShowVat] = useState(false)
   const v = (amount) => withVat(amount, showVat)
-  const doc = documents.find(d => d.id === selectedDocId)
+  const doc = allDocs.find(d => d.id === selectedDocId)
 
   // Payment status helpers
   const getPayStatus = () => {
@@ -62,20 +85,28 @@ export default function Expenses() {
             먼저 <strong>견적서(문서)</strong>를 골라야 그 공사의 계약금·착수금·중도금·잔금 입금 현황과 자재·인건비 지출을 추적할 수 있어요.
           </div>
         </div>
-        {documents.length === 0 ? (
+        {allDocs.length === 0 ? (
           <div className="card"><div className="card-body" style={{ textAlign: 'center', padding: 40 }}>
-            <div style={{ fontSize: 14, color: '#666', marginBottom: 12 }}>아직 작성된 견적서가 없습니다.</div>
-            <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 견적서 작성하러 가기</button>
+            <div style={{ fontSize: 14, color: '#666', marginBottom: 12 }}>아직 작성된 견적서·계약서가 없습니다.</div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 견적서 작성</button>
+              <button className="btn btn-outline" onClick={() => navigate('/cm-fee')}>+ CM 감리 계약</button>
+            </div>
           </div></div>
         ) : (
           <div className="card"><div className="card-body">
-            <div className="form-group"><label>어떤 견적서의 입출금을 관리할까요?</label>
+            <div className="form-group"><label>어떤 견적서·계약서의 입출금을 관리할까요?</label>
               <select value={selectedDocId} onChange={e => { setSelectedDocId(e.target.value); if (e.target.value) navigate(`/expenses/${e.target.value}`, { replace: true }) }}>
-                <option value="">-- 견적서를 선택하세요 --</option>
-                {documents.map(d => <option key={d.id} value={d.id}>{d.number} - {d.workName || '-'}</option>)}
+                <option value="">-- 견적서·계약서를 선택하세요 --</option>
+                {documents.length > 0 && <optgroup label="📄 도급 견적서">
+                  {documents.map(d => <option key={d.id} value={d.id}>{d.number} - {d.workName || '-'}</option>)}
+                </optgroup>}
+                {cmContracts.length > 0 && <optgroup label="📜 CM 감리 계약">
+                  {cmContracts.map(cm => <option key={cm.id} value={cm.id}>CM-{String(cm.id).slice(-6)} - {cm.workName || '-'}</option>)}
+                </optgroup>}
               </select>
             </div>
-            <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>총 {documents.length}건의 견적서가 있습니다.</div>
+            <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>견적서 {documents.length}건 · CM 계약 {cmContracts.length}건</div>
           </div></div>
         )}
       </div>
@@ -85,7 +116,10 @@ export default function Expenses() {
   const payStatus = getPayStatus()
   const itemStatus = getItemStatus()
   const ct = doc.conTotal || 0
-  const payLabels = ['계약금', '착수금', '중도금', '잔금']
+  const isCm = doc._kind === 'cm'
+  const payLabels = isCm
+    ? (doc._stageLabels && doc._stageLabels.length === 4 ? doc._stageLabels : ['1단계', '2단계', '3단계', '4단계'])
+    : ['계약금', '착수금', '중도금', '잔금']
   const payKeys = ['pay1', 'pay2', 'pay3', 'pay4']
 
   let totalIncome = 0
@@ -130,11 +164,17 @@ export default function Expenses() {
 
       {/* 문서 선택 + 공사명 */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14, padding: '10px 14px', background: '#fafafa', border: '1px solid #e5e5e5', borderRadius: 8 }}>
-        <label style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>관리 중인 견적서:</label>
+        <label style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>관리 중:</label>
+        <span style={{ fontSize: 11, padding: '2px 8px', background: isCm ? '#111' : '#555', color: '#fff', borderRadius: 10, fontWeight: 700 }}>{isCm ? 'CM 감리' : '도급'}</span>
         <select style={{ flex: 1, minWidth: 200, padding: '6px 10px', border: '1px solid #d4d4d4', borderRadius: 6, fontSize: 13 }} value={selectedDocId} onChange={e => { setSelectedDocId(e.target.value); navigate(`/expenses/${e.target.value}`, { replace: true }) }}>
-          {documents.map(d => <option key={d.id} value={d.id}>{d.number} - {d.workName || '-'}</option>)}
+          {documents.length > 0 && <optgroup label="📄 도급 견적서">
+            {documents.map(d => <option key={d.id} value={d.id}>{d.number} - {d.workName || '-'}</option>)}
+          </optgroup>}
+          {cmContracts.length > 0 && <optgroup label="📜 CM 감리 계약">
+            {cmContracts.map(cm => <option key={cm.id} value={cm.id}>CM-{String(cm.id).slice(-6)} - {cm.workName || '-'}</option>)}
+          </optgroup>}
         </select>
-        <span style={{ fontSize: 12, color: '#888' }}>전체 {documents.length}건</span>
+        <span style={{ fontSize: 12, color: '#888' }}>견적 {documents.length} · CM {cmContracts.length}</span>
       </div>
 
       {/* 예산 미니 상태바 */}

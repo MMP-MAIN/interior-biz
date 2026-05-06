@@ -63,12 +63,95 @@ export default function CMFee() {
     if (!form.clientName.trim()) { showToast('고객명을 입력하세요', 'error'); return }
     if (!form.workName.trim()) { showToast('공사명을 입력하세요', 'error'); return }
     if (totalPct !== 100) { showToast(`결제 비율 합계가 100%여야 합니다 (현재 ${totalPct}%)`, 'error'); return }
-    const data = { ...form, id: selectedId || uid(), updatedAt: new Date().toISOString() }
+
+    // 1) 고객 자동 등록·업데이트
+    let clientId = form.clientId
+    const cls = [...clients]
+    if (!clientId) {
+      const exist = cls.find(c => c.name === form.clientName && c.phone === form.clientPhone)
+      if (exist) clientId = exist.id
+      else {
+        clientId = uid()
+        cls.unshift({
+          id: clientId, name: form.clientName, phone: form.clientPhone, address: form.clientAddress,
+          email: '', type: '주거', consultDate: today(), status: '상담중', memo: ''
+        })
+        set('clients', cls)
+      }
+    } else {
+      const i = cls.findIndex(c => c.id === clientId)
+      if (i >= 0) {
+        cls[i] = { ...cls[i], name: form.clientName, phone: form.clientPhone, address: form.clientAddress }
+        set('clients', cls)
+      }
+    }
+
+    // 2) 프로젝트 자동 등록 (없으면)
+    const projects = get('projects') || []
+    let projectId = form.projectId
+    if (!projectId) {
+      projectId = uid()
+      set('projects', [{
+        id: projectId, name: form.workName, clientId,
+        type: '주거-CM감리', status: '준비',
+        startDate: form.startDate || '', endDate: form.endDate || '',
+        area: form.area || '', amount: Number(form.fee) || 0,
+        progress: 0, memo: 'CM for Fee 감리 계약'
+      }, ...projects])
+    }
+
+    // 3) CM 계약서 저장
+    const data = { ...form, clientId, projectId, id: selectedId || uid(), updatedAt: new Date().toISOString() }
     const list = selectedId ? docs.map(d => d.id === selectedId ? data : d) : [data, ...docs]
     set('cmContracts', list)
     setSelectedId(data.id)
-    addActivity(`CM for Fee 계약 "${form.workName}" ${selectedId ? '수정' : '저장'}`)
-    showToast('저장 완료', 'success')
+
+    // 4) 신규 저장 시: 일정·재무 자동 등록 (수정은 중복 방지를 위해 skip)
+    if (!selectedId) {
+      const fee = Number(form.fee) || 0
+      // 일정
+      const schs = get('schedules') || []
+      const events = []
+      if (form.startDate) events.push({ id: uid()+'_s', date: form.startDate, time: '09:00', title: `[착공] ${form.workName}`, category: '시공', projectId, memo: '공사 착공일' })
+      if (form.endDate) events.push({ id: uid()+'_e', date: form.endDate, time: '14:00', title: `[준공검수] ${form.workName}`, category: '검수', projectId, memo: '준공 및 인수인계' })
+      ;(form.stages || []).forEach((s, i) => {
+        if (s.date && (s.pct || 0) > 0) {
+          const amt = Math.round(fee * s.pct / 100)
+          events.push({
+            id: uid() + '_pcm' + i, date: s.date, time: '10:00',
+            title: `[감리비-${s.label}] ${form.workName} ${(amt/10000).toLocaleString()}만원`,
+            category: '결제', projectId, memo: `감리수수료 ${s.label} ${s.pct}% 입금일`
+          })
+        }
+      })
+      if (events.length > 0) set('schedules', [...events, ...schs])
+
+      // 재무 수입 예상
+      const fins = get('finances') || []
+      const finItems = []
+      ;(form.stages || []).forEach((s, i) => {
+        if ((s.pct || 0) > 0 && s.date) {
+          const amt = Math.round(fee * s.pct / 100)
+          finItems.push({
+            id: uid() + '_fcm' + i,
+            type: 'income',
+            date: s.date,
+            item: `${form.workName} 감리비-${s.label}`,
+            amount: amt,
+            projectId,
+            memo: `CM 감리수수료 ${s.label} ${s.pct}% (자동 등록)`,
+            confirmed: false,
+          })
+        }
+      })
+      if (finItems.length > 0) set('finances', [...finItems, ...fins])
+
+      addActivity(`CM 계약 "${form.workName}" 저장 + 일정${events.length}/재무${finItems.length} 자동 등록`)
+      showToast(`저장 완료 — 일정·재무 ${events.length + finItems.length}건 자동 등록`, 'success')
+    } else {
+      addActivity(`CM 계약 "${form.workName}" 수정`)
+      showToast('저장 완료', 'success')
+    }
   }
 
   const newDoc = () => {
