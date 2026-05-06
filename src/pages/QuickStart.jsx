@@ -245,21 +245,14 @@ export default function QuickStart() {
   const clientObj = client
 
   return (
-    <div>
+    <div className="qs-wrap" style={{ paddingBottom: 100 }}>
       <div className="page-header">
-        <h2>🚀 시작하기 (5단계)</h2>
+        <h2>🚀 시작하기</h2>
         <button className="btn btn-outline btn-sm" onClick={() => navigate('/')}>닫기</button>
       </div>
 
-      <div style={{ padding: '14px 18px', marginBottom: 16, border: '1.5px dashed #111', borderRadius: 10, background: '#fafafa' }}>
-        <div style={{ fontWeight: 700, marginBottom: 4 }}>처음 사용하시거나 빠르게 견적을 만들고 싶으신가요?</div>
-        <div style={{ fontSize: 13, color: '#555', lineHeight: 1.7 }}>
-          5단계만 따라오면 <strong>고객 → 프로젝트 → 견적서</strong>가 한 번에 만들어집니다. 입력한 내용은 모두 자동으로 연결돼요.
-        </div>
-      </div>
-
-      {/* Stepper */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: 20, overflowX: 'auto' }}>
+      {/* Stepper — 데스크톱: 5개 가로 / 모바일: 진행바+현재단계만 */}
+      <div className="qs-stepper-desktop" style={{ display: 'flex', gap: 6, marginBottom: 20, overflowX: 'auto' }}>
         {STEPS.map((s, i) => {
           const active = i === step
           const done = i < step
@@ -278,6 +271,18 @@ export default function QuickStart() {
             </div>
           )
         })}
+      </div>
+
+      {/* 모바일 stepper — 진행바 + 단계 표시 */}
+      <div className="qs-stepper-mobile" style={{ display: 'none', marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <div style={{ fontWeight: 700, fontSize: 16 }}>{STEPS[step].label}</div>
+          <div style={{ fontSize: 12, color: '#666' }}>{step + 1} / {STEPS.length}</div>
+        </div>
+        <div style={{ height: 6, background: '#e5e5e5', borderRadius: 3, overflow: 'hidden' }}>
+          <div style={{ height: '100%', background: '#111', width: `${((step + 1) / STEPS.length) * 100}%`, transition: 'width 0.3s' }}></div>
+        </div>
+        <div style={{ fontSize: 12, color: '#666', marginTop: 6 }}>{STEPS[step].desc}</div>
       </div>
 
       {/* Step 0: Client */}
@@ -370,35 +375,25 @@ export default function QuickStart() {
                 <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
                   미리보기 · {parsedItems.length}건 (시세매칭 {parsedItems.filter(i => i.matched).length}건)
                 </div>
-                <div style={{ maxHeight: 200, overflowY: 'auto' }}>
-                  <table style={{ width: '100%', fontSize: 12 }}>
-                    <thead><tr style={{ background: '#fff' }}>
-                      <th style={{ padding: '4px 6px', textAlign: 'left' }}>공종</th>
-                      <th style={{ padding: '4px 6px', textAlign: 'left' }}>품명</th>
-                      <th style={{ padding: '4px 6px' }}>수량</th>
-                      <th style={{ padding: '4px 6px', textAlign: 'right' }}>실행단가</th>
-                      <th style={{ padding: '4px 6px', textAlign: 'right' }}>금액</th>
-                    </tr></thead>
-                    <tbody>
-                      {parsedItems.map((it, i) => (
-                        <tr key={i} style={{ borderTop: '1px solid #eee' }}>
-                          <td style={{ padding: '3px 6px' }}>{it.workType}</td>
-                          <td style={{ padding: '3px 6px', fontWeight: 600 }}>
-                            {it.name}
-                            {it.matched && <span style={{ marginLeft: 4, fontSize: 9, color: '#fff', background: '#111', padding: '1px 4px', borderRadius: 3 }}>매칭</span>}
-                          </td>
-                          <td style={{ padding: '3px 6px', textAlign: 'center' }}>{it.qty}{it.unit}</td>
-                          <td style={{ padding: '3px 6px', textAlign: 'right' }}>{fmt(it.price)}원</td>
-                          <td style={{ padding: '3px 6px', textAlign: 'right', fontWeight: 700 }}>{fmt(it.qty * it.price)}원</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div style={{ maxHeight: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {parsedItems.map((it, i) => (
+                    <div key={i} style={{ padding: '8px 10px', background: '#fff', border: '1px solid #e5e5e5', borderRadius: 6 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                        <div style={{ flex: 1, minWidth: 160 }}>
+                          <span style={{ fontSize: 10, color: '#666', background: '#f5f5f5', padding: '1px 6px', borderRadius: 3, marginRight: 6 }}>{it.workType}</span>
+                          <strong style={{ fontSize: 13 }}>{it.name}</strong>
+                          {it.matched && <span style={{ marginLeft: 4, fontSize: 9, color: '#fff', background: '#111', padding: '1px 5px', borderRadius: 3 }}>매칭</span>}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#555', whiteSpace: 'nowrap' }}>
+                          {it.qty}{it.unit} × {fmt(it.price)}원 = <strong>{fmt(it.qty * it.price)}원</strong>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div style={{ marginTop: 8, padding: '8px 12px', background: '#fff', border: '1px solid #d4d4d4', borderRadius: 6, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13 }}>
-                  <span>실행가 합계: <strong>{fmt(exTotal)}원</strong></span>
-                  <span>마진율 {margin}% 자동 적용</span>
-                  <span style={{ marginLeft: 'auto', fontWeight: 800, fontSize: 15 }}>고객 견적가: {fmt(conTotal)}원</span>
+                <div style={{ marginTop: 10, padding: '10px 12px', background: '#111', color: '#fff', borderRadius: 6 }}>
+                  <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 2 }}>실행가 {fmt(exTotal)}원 · 마진 {margin}% 자동 적용</div>
+                  <div style={{ fontSize: 18, fontWeight: 800 }}>고객 견적가 {fmt(conTotal)}원</div>
                 </div>
               </div>
             )}
@@ -490,12 +485,15 @@ export default function QuickStart() {
         </div>
       )}
 
-      {/* Navigation */}
+      {/* Navigation — 모바일에서 화면 하단 고정 */}
       {step < 4 && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 20, gap: 8 }}>
-          <button className="btn btn-outline" onClick={prev} disabled={step === 0}>← 이전</button>
-          <button className="btn btn-primary" onClick={next} style={{ padding: '12px 32px', fontSize: 15 }}>
-            {step === 3 ? '✓ 저장 후 완료로' : '다음 →'}
+        <div className="qs-nav" style={{
+          display: 'flex', justifyContent: 'space-between', gap: 8,
+          marginTop: 20
+        }}>
+          <button className="btn btn-outline" onClick={prev} disabled={step === 0} style={{ flex: '0 0 auto', padding: '14px 22px' }}>← 이전</button>
+          <button className="btn btn-primary" onClick={next} style={{ flex: 1, padding: '14px 32px', fontSize: 16 }}>
+            {step === 3 ? '✓ 저장 후 완료' : '다음 →'}
           </button>
         </div>
       )}
