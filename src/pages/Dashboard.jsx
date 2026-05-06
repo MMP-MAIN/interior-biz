@@ -72,26 +72,39 @@ export default function Dashboard() {
         </span>
       </div>
 
+      {/* 시작하기 메인 CTA — 신규 직원/빠른 견적용 */}
+      <div onClick={() => navigate('/start')} style={{
+        padding: '20px 24px', marginBottom: 16, borderRadius: 12,
+        background: '#111', color: '#fff', cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12
+      }}>
+        <div>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>🚀 시작하기 — 5단계로 견적 한 번에 만들기</div>
+          <div style={{ fontSize: 13, opacity: 0.85, marginTop: 4 }}>고객 → 공사 → 견적 → 결제 → 출력. 입력하면 모두 자동으로 연결됩니다.</div>
+        </div>
+        <div style={{ fontSize: 22 }}>→</div>
+      </div>
+
       <div className="quick-grid">
         <div className="quick-card" onClick={() => navigate('/documents')}>
           <span className="qc-icon">&#128203;</span>
           <div className="qc-title">견적서 작성</div>
-          <div className="qc-sub">견적서/상세견적서/계약서</div>
+          <div className="qc-sub">전체 항목 직접 입력</div>
+        </div>
+        <div className="quick-card" onClick={() => navigate('/doc-list')}>
+          <span className="qc-icon">&#128196;</span>
+          <div className="qc-title">문서 보관함</div>
+          <div className="qc-sub">기존 문서 보기·복사</div>
         </div>
         <div className="quick-card" onClick={() => navigate('/projects')}>
           <span className="qc-icon">&#128100;&#128736;</span>
-          <div className="qc-title">고객/프로젝트 등록</div>
-          <div className="qc-sub">고객 + 프로젝트 한번에</div>
+          <div className="qc-title">프로젝트·고객</div>
+          <div className="qc-sub">고객 + 프로젝트 관리</div>
         </div>
-        <div className="quick-card" onClick={() => navigate('/schedule')}>
-          <span className="qc-icon">&#128197;</span>
-          <div className="qc-title">일정 추가</div>
-          <div className="qc-sub">시공/상담/미팅 일정</div>
-        </div>
-        <div className="quick-card" onClick={() => navigate('/finance')}>
-          <span className="qc-icon">&#128176;</span>
-          <div className="qc-title">수입/지출 등록</div>
-          <div className="qc-sub">입금/수금/지출 기록</div>
+        <div className="quick-card" onClick={() => navigate('/pricing')}>
+          <span className="qc-icon">&#128202;</span>
+          <div className="qc-title">평당 시세</div>
+          <div className="qc-sub">상담 참고 자료</div>
         </div>
       </div>
 

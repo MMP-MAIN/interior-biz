@@ -4,6 +4,7 @@ import { useData } from '../contexts/DataContext'
 
 const NAV_ITEMS = [
   { label: '자주 쓰는', items: [
+    { to: '/start', icon: '\u{1F680}', text: '시작하기 (5단계)' },
     { to: '/', icon: '\u{1F3E0}', text: '대시보드' },
     { to: '/projects', icon: '\u{1F4C2}', text: '프로젝트' },
     { to: '/documents', icon: '\u{270F}', text: '견적 작성' },
