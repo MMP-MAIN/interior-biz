@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { label: '운영', items: [
     { to: '/expenses', icon: '\u{1F4B5}', text: '수입/지출' },
     { to: '/schedule', icon: '\u{1F4C5}', text: '일정' },
+    { to: '/construction-schedule', icon: '\u{1F4CA}', text: '공정 스케줄' },
     { to: '/vendors', icon: '\u{1F527}', text: '업체·자재' },
     { to: '/finance', icon: '\u{1F4B0}', text: '재무', adminOnly: true }
   ]},

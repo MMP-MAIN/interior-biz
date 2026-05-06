@@ -14,6 +14,7 @@ import Finance from './pages/Finance'
 import Vendors from './pages/Vendors'
 import Manual from './pages/Manual'
 import Pricing from './pages/Pricing'
+import ConstructionSchedule from './pages/ConstructionSchedule'
 import Settings from './pages/Settings'
 
 function ProtectedRoute({ children }) {
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="vendors" element={<Vendors />} />
         <Route path="manual" element={<Manual />} />
         <Route path="pricing" element={<Pricing />} />
+        <Route path="construction-schedule" element={<ConstructionSchedule />} />
         <Route path="settings" element={<Settings />} />
       </Route>
     </Routes>

@@ -8,7 +8,7 @@ const DataContext = createContext(null)
 const COLLECTIONS = [
   'clients', 'projects', 'documents', 'schedules', 'finances',
   'vendors', 'materials', 'activities', 'docExpenses', 'docIncomes',
-  'consultLogs', 'conceptBoards'
+  'consultLogs', 'conceptBoards', 'constructionSchedules'
 ]
 
 const SHARED_PATH = 'shared'
