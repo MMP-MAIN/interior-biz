@@ -753,9 +753,9 @@ export default function Documents() {
                 </div>
               )}
 
-              <div style={{ overflowX: 'auto' }}>
+              <div className="item-table-wrap">
               {simpleMode ? (
-                <table style={{ minWidth: 560 }}>
+                <table className="item-table item-table-simple">
                   <thead><tr>
                     <th>품명</th><th style={{ width: 120 }}>규격</th><th style={{ width: 60 }}>단위</th><th style={{ width: 70 }}>수량</th>
                     <th style={{ width: 110 }}>실행단가</th><th style={{ width: 110 }}>계약단가</th><th style={{ width: 110 }}>금액</th><th style={{ width: 40 }}></th>
@@ -823,7 +823,7 @@ export default function Documents() {
                           <td>{sec.items.length > 1 && <button onClick={() => { const ns = [...sections]; ns[si] = { ...ns[si], items: ns[si].items.filter((_, j) => j !== ii) }; setSections(ns) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-400)', fontSize: 16 }}>&times;</button>}</td>
                         </tr>
                         {hasEx && (
-                          <tr>
+                          <tr className="ratio-preview-row">
                             <td colSpan={4} style={{ padding: '2px 6px 8px', fontSize: 10, color: '#888', borderBottom: '1px solid #eee' }}>
                               <span style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 3, marginRight: 6 }}>시세 자동분배</span>
                               공종: {sec.workType} · 비율 {Math.round(rM*100)} : {Math.round(rL*100)} : {Math.round(rE*100)}
@@ -840,7 +840,7 @@ export default function Documents() {
                   </tbody>
                 </table>
               ) : (
-                <table style={{ minWidth: 900 }}>
+                <table className="item-table item-table-detail">
                   <thead><tr>
                     <th>품명</th><th>규격</th><th>단위</th><th>수량</th>
                     <th>실행재료</th><th>실행노무</th><th>실행경비</th>
