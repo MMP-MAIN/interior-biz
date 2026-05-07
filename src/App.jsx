@@ -1,23 +1,39 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './contexts/AuthContext'
 import Layout from './components/Layout'
+
+// 진입 즉시 필요 (로그인 흐름)
 import Login from './pages/Login'
 import Pending from './pages/Pending'
 import Dashboard from './pages/Dashboard'
-import Projects from './pages/Projects'
-import ProjectDetail from './pages/ProjectDetail'
-import Documents from './pages/Documents'
-import DocList from './pages/DocList'
-import Expenses from './pages/Expenses'
-import Schedule from './pages/Schedule'
-import Finance from './pages/Finance'
-import Vendors from './pages/Vendors'
-import Manual from './pages/Manual'
-import Pricing from './pages/Pricing'
-import ConstructionSchedule from './pages/ConstructionSchedule'
-import QuickStart from './pages/QuickStart'
-import CMFee from './pages/CMFee'
-import Settings from './pages/Settings'
+
+// 나머지는 지연 로딩 (필요 시 다운로드)
+const Projects = lazy(() => import('./pages/Projects'))
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'))
+const Documents = lazy(() => import('./pages/Documents'))
+const DocList = lazy(() => import('./pages/DocList'))
+const Expenses = lazy(() => import('./pages/Expenses'))
+const Schedule = lazy(() => import('./pages/Schedule'))
+const Finance = lazy(() => import('./pages/Finance'))
+const Vendors = lazy(() => import('./pages/Vendors'))
+const Manual = lazy(() => import('./pages/Manual'))
+const Pricing = lazy(() => import('./pages/Pricing'))
+const ConstructionSchedule = lazy(() => import('./pages/ConstructionSchedule'))
+const QuickStart = lazy(() => import('./pages/QuickStart'))
+const CMFee = lazy(() => import('./pages/CMFee'))
+const Settings = lazy(() => import('./pages/Settings'))
+
+const PageFallback = () => (
+  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh', fontSize: 14, color: '#737373' }}>
+    페이지 불러오는 중…
+  </div>
+)
+const wrap = (Component) => (
+  <Suspense fallback={<PageFallback />}>
+    <Component />
+  </Suspense>
+)
 
 function ProtectedRoute({ children }) {
   const { user, loading, approved, pending } = useAuth()
@@ -46,22 +62,22 @@ export default function App() {
       <Route path="/pending" element={<Pending />} />
       <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
-        <Route path="projects" element={<Projects />} />
-        <Route path="projects/:id" element={<ProjectDetail />} />
-        <Route path="documents" element={<Documents />} />
-        <Route path="documents/:id" element={<Documents />} />
-        <Route path="doc-list" element={<DocList />} />
-        <Route path="expenses" element={<Expenses />} />
-        <Route path="expenses/:docId" element={<Expenses />} />
-        <Route path="schedule" element={<Schedule />} />
-        <Route path="finance" element={<AdminRoute><Finance /></AdminRoute>} />
-        <Route path="vendors" element={<Vendors />} />
-        <Route path="manual" element={<Manual />} />
-        <Route path="pricing" element={<Pricing />} />
-        <Route path="construction-schedule" element={<ConstructionSchedule />} />
-        <Route path="start" element={<QuickStart />} />
-        <Route path="cm-fee" element={<CMFee />} />
-        <Route path="settings" element={<Settings />} />
+        <Route path="projects" element={wrap(Projects)} />
+        <Route path="projects/:id" element={wrap(ProjectDetail)} />
+        <Route path="documents" element={wrap(Documents)} />
+        <Route path="documents/:id" element={wrap(Documents)} />
+        <Route path="doc-list" element={wrap(DocList)} />
+        <Route path="expenses" element={wrap(Expenses)} />
+        <Route path="expenses/:docId" element={wrap(Expenses)} />
+        <Route path="schedule" element={wrap(Schedule)} />
+        <Route path="finance" element={<AdminRoute>{wrap(Finance)}</AdminRoute>} />
+        <Route path="vendors" element={wrap(Vendors)} />
+        <Route path="manual" element={wrap(Manual)} />
+        <Route path="pricing" element={wrap(Pricing)} />
+        <Route path="construction-schedule" element={wrap(ConstructionSchedule)} />
+        <Route path="start" element={wrap(QuickStart)} />
+        <Route path="cm-fee" element={wrap(CMFee)} />
+        <Route path="settings" element={wrap(Settings)} />
       </Route>
     </Routes>
   )
