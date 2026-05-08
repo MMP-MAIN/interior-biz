@@ -104,7 +104,7 @@ export default function Manual() {
               <div key={phase.id} className="card" style={{ marginBottom: 12 }}>
                 <div className="card-header">
                   <h3 style={{ fontSize: 15 }}>{phase.label}</h3>
-                  <span style={{ fontSize: 13, color: done === total ? '#22c55e' : 'var(--gray-500)' }}>{done}/{total}</span>
+                  <span style={{ fontSize: 13, color: done === total ? '#111' : 'var(--gray-500)' }}>{done}/{total}</span>
                 </div>
                 <div className="card-body" style={{ padding: '8px 20px' }}>
                   {phase.steps.map(step => (
@@ -140,9 +140,9 @@ export default function Manual() {
                   </div>
                 </div>
                 <div style={{ fontSize: 14, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{l.content}</div>
-                {l.requests && <div style={{ marginTop: 8, padding: '8px 12px', background: '#fffbeb', borderRadius: 8, fontSize: 13 }}><strong>고객 요청:</strong> {l.requests}</div>}
-                {l.todo && <div style={{ marginTop: 6, padding: '8px 12px', background: '#f0fdf4', borderRadius: 8, fontSize: 13 }}><strong>후속조치:</strong> {l.todo}</div>}
-                {l.nextDate && <div style={{ marginTop: 6, fontSize: 12, color: '#2563eb' }}>다음 일정: {l.nextDate}</div>}
+                {l.requests && <div style={{ marginTop: 8, padding: '8px 12px', background: '#fafafa', borderRadius: 8, fontSize: 13 }}><strong>고객 요청:</strong> {l.requests}</div>}
+                {l.todo && <div style={{ marginTop: 6, padding: '8px 12px', background: '#fafafa', borderRadius: 8, fontSize: 13 }}><strong>후속조치:</strong> {l.todo}</div>}
+                {l.nextDate && <div style={{ marginTop: 6, fontSize: 12, color: '#111' }}>다음 일정: {l.nextDate}</div>}
               </div>
             </div>
           ))}
@@ -194,7 +194,7 @@ export default function Manual() {
               <table style={{ fontSize: 13, minWidth: 500 }}>
                 <thead><tr><th>확률 \ 영향도</th>{RISK_MATRIX.header.map(h => <th key={h} style={{ textAlign: 'center' }}>{h}</th>)}</tr></thead>
                 <tbody>{RISK_MATRIX.rows.map((r, i) => (
-                  <tr key={i}><td style={{ fontWeight: 700 }}>{r.label}</td>{r.cells.map((c, j) => <td key={j} style={{ textAlign: 'center', background: j === 2 || (i === 0 && j >= 1) ? '#fee2e2' : j === 1 ? '#fef3c7' : '#f0fdf4', fontSize: 12 }}>{c}</td>)}</tr>
+                  <tr key={i}><td style={{ fontWeight: 700 }}>{r.label}</td>{r.cells.map((c, j) => <td key={j} style={{ textAlign: 'center', background: j === 2 || (i === 0 && j >= 1) ? '#f5f5f5' : j === 1 ? '#fafafa' : '#fafafa', fontSize: 12 }}>{c}</td>)}</tr>
                 ))}</tbody>
               </table>
             </div>
@@ -217,9 +217,9 @@ export default function Manual() {
                       </div>
                       {isOpen && (
                         <div style={{ padding: '0 20px 16px', fontSize: 13, lineHeight: 1.8 }}>
-                          {item.immediate && <div style={{ marginBottom: 8 }}><strong style={{ color: '#c00' }}>즉시 대응:</strong><ul style={{ paddingLeft: 20, margin: '4px 0' }}>{item.immediate.map((a, i) => <li key={i}>{a}</li>)}</ul></div>}
-                          {item.followup && <div style={{ marginBottom: 8 }}><strong style={{ color: '#2563eb' }}>후속 대응:</strong><ul style={{ paddingLeft: 20, margin: '4px 0' }}>{item.followup.map((a, i) => <li key={i}>{a}</li>)}</ul></div>}
-                          {item.defense && <div style={{ padding: '8px 12px', background: '#f0fdf4', borderRadius: 8, fontSize: 13 }}><strong>방어 멘트:</strong> "{item.defense}"</div>}
+                          {item.immediate && <div style={{ marginBottom: 8 }}><strong style={{ color: '#111' }}>즉시 대응:</strong><ul style={{ paddingLeft: 20, margin: '4px 0' }}>{item.immediate.map((a, i) => <li key={i}>{a}</li>)}</ul></div>}
+                          {item.followup && <div style={{ marginBottom: 8 }}><strong style={{ color: '#111' }}>후속 대응:</strong><ul style={{ paddingLeft: 20, margin: '4px 0' }}>{item.followup.map((a, i) => <li key={i}>{a}</li>)}</ul></div>}
+                          {item.defense && <div style={{ padding: '8px 12px', background: '#fafafa', borderRadius: 8, fontSize: 13 }}><strong>방어 멘트:</strong> "{item.defense}"</div>}
                         </div>
                       )}
                     </div>
@@ -293,7 +293,7 @@ export default function Manual() {
             <div className="card-body" style={{ overflowX: 'auto' }}>
               <table style={{ fontSize: 13, minWidth: 500 }}>
                 <thead><tr><th>공정</th><th>점검 기준</th><th>합격 조건</th><th>불합격 시</th></tr></thead>
-                <tbody>{QUALITY_STANDARDS.map((q, i) => <tr key={i}><td style={{ fontWeight: 600 }}>{q.process}</td><td>{q.criteria}</td><td style={{ color: '#22c55e' }}>{q.pass}</td><td style={{ color: '#c00' }}>{q.fail}</td></tr>)}</tbody>
+                <tbody>{QUALITY_STANDARDS.map((q, i) => <tr key={i}><td style={{ fontWeight: 600 }}>{q.process}</td><td>{q.criteria}</td><td style={{ color: '#111' }}>{q.pass}</td><td style={{ color: '#111' }}>{q.fail}</td></tr>)}</tbody>
               </table>
             </div>
           </div>

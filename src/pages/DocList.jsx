@@ -30,9 +30,29 @@ export default function DocList() {
   })
 
   const deleteDoc = (id) => {
-    if (!confirm('이 문서를 삭제하시겠습니까?')) return
+    if (!confirm('이 문서를 삭제하시겠습니까?\n관련 입금·지출 추적 기록도 함께 삭제됩니다.')) return
+    const dx = get('docExpenses') || []
+    const di = get('docIncomes') || []
     set('documents', documents.filter(d => d.id !== id))
-    showToast('문서 삭제 완료')
+    set('docExpenses', dx.filter(x => x.docId !== id))
+    set('docIncomes', di.filter(x => x.docId !== id))
+    showToast('문서·입출금 기록 삭제 완료')
+  }
+
+  // 기존 문서를 복사해 새 문서 작성 화면으로 이동
+  const copyDoc = (id) => {
+    const d = documents.find(x => x.id === id)
+    if (!d) return
+    const newNum = `EST-${new Date().getFullYear()}-${String(documents.length + 1).padStart(3, '0')}`
+    const newDoc = {
+      ...d,
+      id: Date.now().toString(36) + Math.random().toString(36).substr(2, 5),
+      number: newNum,
+      date: new Date().toISOString().split('T')[0]
+    }
+    set('documents', [newDoc, ...documents])
+    showToast('복사 완료 — 새 문서로 이동합니다')
+    navigate(`/documents/${newDoc.id}`)
   }
 
   // Print helpers - uses shared print utility
@@ -49,9 +69,16 @@ export default function DocList() {
   return (
     <div>
       <div className="page-header">
-        <h2>문서 목록</h2>
-        <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 새 문서 작성</button>
+        <h2>문서 보관함</h2>
+        <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 새 견적서 작성</button>
       </div>
+      {documents.length === 0 && (
+        <div style={{ padding: '20px 24px', marginBottom: 16, border: '1.5px dashed #111', borderRadius: 10, background: '#fafafa', textAlign: 'center' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>아직 작성한 견적서가 없습니다</div>
+          <div style={{ fontSize: 13, color: '#555', marginBottom: 14 }}>여기는 작성한 견적서·계약서가 모이는 공간이에요. 첫 견적서를 작성해보세요.</div>
+          <button className="btn btn-primary" onClick={() => navigate('/documents')}>+ 첫 견적서 작성하기</button>
+        </div>
+      )}
 
       {/* Filters */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -94,6 +121,7 @@ export default function DocList() {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <button className="btn btn-outline btn-sm" onClick={() => navigate(`/documents/${d.id}`)}>수정</button>
+                      <button className="btn btn-outline btn-sm" style={{ marginLeft: 4 }} onClick={() => copyDoc(d.id)} title="이 문서를 복사해 새 견적서로">복사</button>
                       <button className="btn btn-outline btn-sm" style={{ marginLeft: 4 }} onClick={() => navigate(`/expenses/${d.id}`)}>지출</button>
                       <button className="btn btn-danger btn-sm" style={{ marginLeft: 4 }} onClick={() => deleteDoc(d.id)}>삭제</button>
                     </td>

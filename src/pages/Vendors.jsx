@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useData } from '../contexts/DataContext'
 import { useToast } from '../contexts/ToastContext'
 import Modal from '../components/Modal'
+import { CATALOG, CATALOG_CATEGORIES } from '../constants/catalog'
 
 export default function Vendors() {
   const { get, set, uid, addActivity } = useData()
@@ -11,6 +12,8 @@ export default function Vendors() {
   const [modalType, setModalType] = useState('vendor')
   const [form, setForm] = useState({})
   const [editId, setEditId] = useState(null)
+  const [catCat, setCatCat] = useState('all')
+  const [catSearch, setCatSearch] = useState('')
 
   const vendors = get('vendors')
   const materials = get('materials')
@@ -54,15 +57,17 @@ export default function Vendors() {
   return (
     <div>
       <div className="page-header">
-        <h2>업체/자재 관리</h2>
+        <h2>업체·자재 관리</h2>
         <div className="btn-group">
-          <button className="btn btn-primary" onClick={() => tab === 'vendors' ? openVendorModal() : openMaterialModal()}>+ {tab === 'vendors' ? '업체' : '자재'} 등록</button>
+          {tab === 'vendors' && <button className="btn btn-primary" onClick={() => openVendorModal()}>+ 업체 등록</button>}
+          {tab === 'materials' && <button className="btn btn-primary" onClick={() => openMaterialModal()}>+ 자재 등록</button>}
         </div>
       </div>
 
       <div className="tabs">
-        <button className={`tab-btn${tab === 'vendors' ? ' active' : ''}`} onClick={() => setTab('vendors')}>업체 관리</button>
-        <button className={`tab-btn${tab === 'materials' ? ' active' : ''}`} onClick={() => setTab('materials')}>자재 관리</button>
+        <button className={`tab-btn${tab === 'vendors' ? ' active' : ''}`} onClick={() => setTab('vendors')}>🏢 업체 관리</button>
+        <button className={`tab-btn${tab === 'materials' ? ' active' : ''}`} onClick={() => setTab('materials')}>📦 내 자재</button>
+        <button className={`tab-btn${tab === 'catalog' ? ' active' : ''}`} onClick={() => setTab('catalog')}>📋 자재 카탈로그</button>
       </div>
 
       {tab === 'vendors' && (
@@ -96,7 +101,7 @@ export default function Vendors() {
             <thead><tr><th>자재명</th><th>카테고리</th><th>단가</th><th>단위</th><th>업체</th><th>관리</th></tr></thead>
             <tbody>
               {materials.length === 0 ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 40 }}>등록된 자재가 없습니다.</td></tr>
+                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--gray-400)', padding: 40 }}>등록된 자재가 없습니다. <br /><span style={{ fontSize: 12 }}>업계 표준 자재는 옆 탭 "📋 자재 카탈로그"에서 확인하세요.</span></td></tr>
               ) : materials.map(m => (
                 <tr key={m.id}>
                   <td><strong>{m.name}</strong></td>
@@ -114,6 +119,106 @@ export default function Vendors() {
           </table>
         </div></div>
       )}
+
+      {tab === 'catalog' && (() => {
+        const filtered = CATALOG.filter(item => {
+          if (catCat !== 'all' && item.cat !== catCat) return false
+          if (catSearch) {
+            const q = catSearch.toLowerCase()
+            return (item.brand + ' ' + item.product + ' ' + item.spec + ' ' + (item.note || '')).toLowerCase().includes(q)
+          }
+          return true
+        })
+        return (
+          <>
+            {/* 경고 배너 ★ */}
+            <div style={{ padding: '14px 18px', marginBottom: 12, background: '#111', color: '#fff', borderRadius: 10 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>⚠ 참고용 모델 리스트입니다 — 가격은 표시하지 않습니다</div>
+              <div style={{ fontSize: 12, opacity: 0.9, lineHeight: 1.7 }}>
+                · 이 카탈로그는 <strong>업계에서 자주 쓰이는 브랜드·제품명·규격</strong>을 정리한 참고 자료입니다.<br />
+                · 정확한 단가는 <strong>거래처 견적</strong>으로 확인하세요. 거래량·지역·시점에 따라 ±20~50% 차이가 발생합니다.<br />
+                · 본인 거래 단가는 옆의 "<strong>📦 내 자재</strong>" 탭에 직접 등록해 관리하시는 것을 권장합니다 (➕ 버튼으로 가져올 수 있습니다).
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+              {CATALOG_CATEGORIES.map(c => (
+                <button key={c.key} onClick={() => setCatCat(c.key)}
+                  style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #d4d4d4', background: catCat === c.key ? '#111' : '#fff', color: catCat === c.key ? '#fff' : '#333', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <input type="text" placeholder="브랜드·제품명·규격 검색 (예: LX, 강마루, 600x600)..." value={catSearch} onChange={e => setCatSearch(e.target.value)}
+                style={{ width: 360, maxWidth: '100%', padding: '8px 12px', border: '1px solid #d4d4d4', borderRadius: 8, fontSize: 14 }} />
+            </div>
+            <div className="card">
+              <div className="card-header">
+                <h3>자재 카탈로그 · {filtered.length}건 / 전체 {CATALOG.length}</h3>
+                <span style={{ fontSize: 11, color: '#888' }}>한국 인테리어 업계 표준</span>
+              </div>
+              <div className="card-body" style={{ overflowX: 'auto' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th style={{ width: 80 }}>분류</th>
+                      <th style={{ width: 130 }}>브랜드</th>
+                      <th>제품명</th>
+                      <th>규격</th>
+                      <th style={{ width: 60, textAlign: 'center' }}>단위</th>
+                      <th>비고</th>
+                      <th style={{ width: 130 }}>관리</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.length === 0 ? (
+                      <tr><td colSpan={7} style={{ textAlign: 'center', padding: 30, color: '#888' }}>검색 결과 없음</td></tr>
+                    ) : filtered.map((item, i) => {
+                      const copyText = `${item.brand} ${item.product} ${item.spec}`
+                      const importToMaterials = () => {
+                        const all = [...materials]
+                        all.unshift({
+                          id: uid(),
+                          name: `${item.brand} ${item.product}`,
+                          category: item.cat,
+                          spec: item.spec,
+                          price: 0,           // 단가는 거래처 확인 후 직접 입력
+                          unit: item.unit,
+                          vendorId: '',
+                          memo: item.note || '',
+                        })
+                        set('materials', all)
+                        addActivity(`자재 카탈로그에서 "${item.brand} ${item.product}" 가져옴 (단가 입력 필요)`)
+                        showToast('내 자재로 추가됨 — 단가는 직접 입력하세요', 'success')
+                      }
+                      return (
+                        <tr key={i}>
+                          <td style={{ fontSize: 11, color: '#666' }}>{item.cat}</td>
+                          <td style={{ fontWeight: 600, fontSize: 12 }}>{item.brand}</td>
+                          <td><strong>{item.product}</strong></td>
+                          <td style={{ fontSize: 11, color: '#555' }}>{item.spec}</td>
+                          <td style={{ fontSize: 12, textAlign: 'center' }}>{item.unit}</td>
+                          <td style={{ fontSize: 11, color: '#666' }}>{item.note}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <button onClick={() => {
+                              if (navigator.clipboard) {
+                                navigator.clipboard.writeText(copyText)
+                                showToast(`복사: ${item.brand} ${item.product}`, 'success')
+                              }
+                            }} className="btn btn-outline btn-sm" style={{ padding: '3px 8px', fontSize: 11 }}>📋</button>
+                            <button onClick={importToMaterials}
+                              className="btn btn-outline btn-sm" style={{ padding: '3px 8px', fontSize: 11, marginLeft: 4 }} title="내 자재 탭에 추가 (단가는 직접 입력)">➕</button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )
+      })()}
 
       <Modal show={showModal} onClose={() => setShowModal(false)} title={modalType === 'vendor' ? (editId ? '업체 수정' : '업체 등록') : (editId ? '자재 수정' : '자재 등록')}
         footer={<><button className="btn btn-outline" onClick={() => setShowModal(false)}>취소</button><button className="btn btn-primary" onClick={save}>저장</button></>}>
