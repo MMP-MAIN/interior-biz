@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { label: '운영', items: [
     { to: '/', icon: '\u{1F3E0}', text: '대시보드' },
     { to: '/projects', icon: '\u{1F4C2}', text: '프로젝트·고객' },
+    { to: '/inquiries', icon: '\u{1F4E8}', text: '고객 문의' },
     { to: '/documents', icon: '\u{270F}', text: '견적 작성' },
     { to: '/cm-fee', icon: '\u{1F4DC}', text: 'CM 감리 계약' },
     { to: '/doc-list', icon: '\u{1F4C4}', text: '문서 보관함' },

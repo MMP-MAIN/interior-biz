@@ -23,6 +23,7 @@ const ConstructionSchedule = lazy(() => import('./pages/ConstructionSchedule'))
 const QuickStart = lazy(() => import('./pages/QuickStart'))
 const CMFee = lazy(() => import('./pages/CMFee'))
 const Settings = lazy(() => import('./pages/Settings'))
+const Inquiries = lazy(() => import('./pages/Inquiries'))
 
 const PageFallback = () => (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh', fontSize: 14, color: '#737373' }}>
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="construction-schedule" element={wrap(ConstructionSchedule)} />
         <Route path="start" element={wrap(QuickStart)} />
         <Route path="cm-fee" element={wrap(CMFee)} />
+        <Route path="inquiries" element={wrap(Inquiries)} />
         <Route path="settings" element={wrap(Settings)} />
       </Route>
     </Routes>
