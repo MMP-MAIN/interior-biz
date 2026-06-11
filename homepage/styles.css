@@ -273,3 +273,45 @@ img{max-width:100%;display:block;}
   .band{background-attachment:scroll;min-height:42vh;}
   .quick-fab{display:none;}
 }
+
+/* ===== GSAP 글자 스태거 ===== */
+.hero-en .ch{display:inline-block;}
+
+/* ===== 갤러리 라이트박스 ===== */
+.work-img{cursor:pointer;}
+.lightbox{position:fixed;inset:0;z-index:200;background:rgba(20,20,19,.96);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;}
+.lightbox.open{opacity:1;visibility:visible;}
+.lightbox figure{max-width:86vw;max-height:84vh;text-align:center;}
+.lightbox img{max-width:86vw;max-height:74vh;object-fit:contain;display:inline-block;}
+.lightbox figcaption{margin-top:18px;color:#fff;}
+.lightbox figcaption strong{display:block;font-size:15px;font-weight:700;letter-spacing:1.5px;}
+.lightbox figcaption span{display:block;margin-top:5px;font-size:12.5px;color:var(--faint);}
+.lb-close,.lb-prev,.lb-next{position:absolute;background:none;border:none;color:#fff;
+  cursor:pointer;font-family:inherit;line-height:1;opacity:.7;transition:opacity .2s;}
+.lb-close:hover,.lb-prev:hover,.lb-next:hover{opacity:1;}
+.lb-close{top:22px;right:30px;font-size:38px;}
+.lb-prev,.lb-next{top:50%;transform:translateY(-50%);font-size:52px;font-weight:200;padding:20px;}
+.lb-prev{left:16px;}
+.lb-next{right:16px;}
+@media (max-width:640px){
+  .lb-prev{left:2px;}.lb-next{right:2px;}
+  .lightbox img{max-width:94vw;}
+  .lightbox figure{max-width:94vw;}
+}
+
+/* ===== 커스텀 커서 ===== */
+html.has-cursor, html.has-cursor *{cursor:none !important;}
+.cursor{position:fixed;top:0;left:0;z-index:300;pointer-events:none;will-change:transform;}
+.cursor-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);}
+.cursor-ring{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(217,119,87,.6);
+  display:flex;align-items:center;justify-content:center;
+  transition:width .35s cubic-bezier(.2,.8,.3,1),height .35s cubic-bezier(.2,.8,.3,1),
+    background-color .3s,border-color .3s;}
+.cursor-ring span{font-family:var(--label);font-size:10px;font-weight:600;letter-spacing:2.5px;
+  color:#fff;opacity:0;transition:opacity .2s;}
+.cursor-ring.grow{width:56px;height:56px;background:rgba(217,119,87,.12);}
+.cursor-ring.view{width:88px;height:88px;background:rgba(217,119,87,.92);border-color:transparent;}
+.cursor-ring.view span{opacity:1;}
+@media (pointer:coarse){.cursor{display:none;}}

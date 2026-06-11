@@ -108,3 +108,148 @@ form.addEventListener('submit', async (e) => {
     submitBtn.textContent = '의뢰서 보내기'
   }
 })
+
+// ===== 프리미엄 모션 (CDN 로드 실패 시 기본 동작 유지) =====
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// ---- Lenis 부드러운 관성 스크롤 ----
+;(async () => {
+  if (REDUCED) return
+  try {
+    const { default: Lenis } = await import('https://cdn.jsdelivr.net/npm/lenis@1.3.4/+esm')
+    const lenis = new Lenis({ autoRaf: true, duration: 1.15 })
+    document.documentElement.style.scrollBehavior = 'auto'
+    document.querySelectorAll('a[href^="#"]').forEach(a => {
+      const href = a.getAttribute('href')
+      if (href.length < 2) return
+      a.addEventListener('click', (e) => {
+        const target = document.querySelector(href)
+        if (target) { e.preventDefault(); lenis.scrollTo(target, { offset: -40 }) }
+      })
+    })
+  } catch (e) { /* CDN 실패 시 네이티브 스크롤 유지 */ }
+})()
+
+// ---- GSAP 히어로 인트로 (글자 스태거) ----
+;(async () => {
+  if (REDUCED) return
+  try {
+    const { gsap } = await import('https://cdn.jsdelivr.net/npm/gsap@3.13.0/+esm')
+    const heroEn = document.querySelector('.hero-en')
+    const splitChars = (el) => {
+      ;[...el.childNodes].forEach(node => {
+        if (node.nodeType === 3) {
+          const frag = document.createDocumentFragment()
+          node.textContent.split('').forEach(ch => {
+            const s = document.createElement('span')
+            s.className = 'ch'
+            s.textContent = ch === ' ' ? '\u00A0' : ch
+            frag.appendChild(s)
+          })
+          el.replaceChild(frag, node)
+        } else if (node.nodeType === 1 && !node.classList.contains('spark')) {
+          splitChars(node)
+        }
+      })
+    }
+    splitChars(heroEn)
+    gsap.timeline({ defaults: { ease: 'power4.out' } })
+      .from('.hero-eyebrow', { y: 18, opacity: 0, duration: .8 })
+      .from('.hero-en .ch', { yPercent: 115, opacity: 0, duration: 1, stagger: .035 }, '-=.4')
+      .from('.hero-en .spark', { scale: 0, rotation: -120, opacity: 0, duration: .7, ease: 'back.out(2.2)' }, '-=.45')
+      .from('.hero-promise', { y: 22, opacity: 0, duration: .8 }, '-=.55')
+      .from('.hero-actions .btn', { y: 18, opacity: 0, duration: .6, stagger: .12 }, '-=.5')
+      .from('.hero-scroll', { opacity: 0, duration: .6 }, '-=.3')
+  } catch (e) { /* CDN 실패 시 정적 히어로 유지 */ }
+})()
+
+// ---- 갤러리 라이트박스 ----
+;(() => {
+  const items = [...document.querySelectorAll('.work')].map(w => ({
+    img: w.querySelector('.work-img img'),
+    title: w.querySelector('figcaption h3')?.textContent || '',
+    meta: w.querySelector('figcaption p')?.textContent || ''
+  })).filter(i => i.img)
+  if (!items.length) return
+
+  const lb = document.createElement('div')
+  lb.className = 'lightbox'
+  lb.innerHTML = `
+    <button class="lb-close" aria-label="닫기">&times;</button>
+    <button class="lb-prev" aria-label="이전">&#8249;</button>
+    <figure><img alt="" /><figcaption><strong></strong><span></span></figcaption></figure>
+    <button class="lb-next" aria-label="다음">&#8250;</button>`
+  document.body.appendChild(lb)
+  const lbImg = lb.querySelector('img')
+  const lbTitle = lb.querySelector('strong')
+  const lbMeta = lb.querySelector('figcaption span')
+  let cur = 0
+
+  const show = (i) => {
+    cur = (i + items.length) % items.length
+    const it = items[cur]
+    lbImg.src = it.img.src.replace('w=1200', 'w=1800')
+    lbImg.alt = it.img.alt
+    lbTitle.textContent = it.title
+    lbMeta.textContent = it.meta
+  }
+  const open = (i) => { show(i); lb.classList.add('open'); document.body.style.overflow = 'hidden' }
+  const close = () => { lb.classList.remove('open'); document.body.style.overflow = '' }
+
+  items.forEach((it, i) => {
+    it.img.closest('.work-img').addEventListener('click', () => open(i))
+  })
+  lb.querySelector('.lb-close').addEventListener('click', close)
+  lb.querySelector('.lb-prev').addEventListener('click', () => show(cur - 1))
+  lb.querySelector('.lb-next').addEventListener('click', () => show(cur + 1))
+  lb.addEventListener('click', (e) => { if (e.target === lb) close() })
+  document.addEventListener('keydown', (e) => {
+    if (!lb.classList.contains('open')) return
+    if (e.key === 'Escape') close()
+    if (e.key === 'ArrowLeft') show(cur - 1)
+    if (e.key === 'ArrowRight') show(cur + 1)
+  })
+})()
+
+// ---- 커스텀 커서 (데스크톱 전용) ----
+;(() => {
+  if (REDUCED || !matchMedia('(pointer: fine)').matches) return
+
+  const dot = document.createElement('div')
+  dot.className = 'cursor cursor-dot'
+  const ring = document.createElement('div')
+  ring.className = 'cursor cursor-ring'
+  ring.innerHTML = '<span>VIEW</span>'
+  document.body.append(ring, dot)
+  document.documentElement.classList.add('has-cursor')
+
+  let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my
+  addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY }, { passive: true })
+  const loop = () => {
+    rx += (mx - rx) * 0.16
+    ry += (my - ry) * 0.16
+    dot.style.transform = `translate(${mx}px,${my}px) translate(-50%,-50%)`
+    ring.style.transform = `translate(${rx}px,${ry}px) translate(-50%,-50%)`
+    requestAnimationFrame(loop)
+  }
+  loop()
+
+  // 프로젝트 사진 위: VIEW 모드
+  document.querySelectorAll('.work-img').forEach(el => {
+    el.addEventListener('mouseenter', () => ring.classList.add('view'))
+    el.addEventListener('mouseleave', () => ring.classList.remove('view'))
+  })
+  // 링크·버튼 위: 확장 모드
+  document.querySelectorAll('a, button').forEach(el => {
+    el.addEventListener('mouseenter', () => ring.classList.add('grow'))
+    el.addEventListener('mouseleave', () => ring.classList.remove('grow'))
+  })
+  // 큰 버튼: 마그네틱 (커서 쪽으로 살짝 끌림)
+  document.querySelectorAll('.hero-actions .btn, #submitBtn').forEach(el => {
+    el.addEventListener('mousemove', (e) => {
+      const r = el.getBoundingClientRect()
+      el.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .18}px,${(e.clientY - r.top - r.height / 2) * .18}px)`
+    })
+    el.addEventListener('mouseleave', () => { el.style.transform = '' })
+  })
+})()
