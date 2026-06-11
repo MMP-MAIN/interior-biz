@@ -28,6 +28,7 @@
    - 푸터의 대표자명 · 사업자등록번호 · 주소 · 면허
    - 히어로 숫자(누적 시공 등) — 반드시 **실제 수치**로. 기준 시점 표기는 유지
 4. **시공 사진 교체** — 현재 언스플래시 placeholder. `img src`만 실사진 URL로 교체 (alt 키워드는 유지·수정).
+   - **히어로 배경 영상**: Pexels 무료 라이선스 영상(7578554) 사용 중 — `main.js`의 `heroVideo` 블록에서 URL 교체. 자체 시공 영상(15~30초 워크스루, 무음 루프)으로 바꾸면 효과 최대. 모바일·모션민감·로드실패 시 자동으로 사진 폴백.
 5. **SEO 마무리** (검색 상위노출):
    - 도메인 확정 후 `index.html`(canonical·og:url·JSON-LD url), `robots.txt`, `sitemap.xml`의 `https://www.claude-interior.kr` 일괄 교체
    - [네이버 서치어드바이저](https://searchadvisor.naver.com) · [구글 서치콘솔](https://search.google.com/search-console) 등록 → 발급 코드를 `index.html` 주석 처리된 verification 메타에 입력 → sitemap 제출

@@ -30,7 +30,7 @@ filterTabs.addEventListener('click', (e) => {
 // ---- 스크롤 리빌 모션 ----
 const revealTargets = document.querySelectorAll(
   '.section-eyebrow, .section-title, .section-desc, .standard-grid article, ' +
-  '.stats-grid > div, .work, .band-inner, .contact-info, .contact-form'
+  '.bento-cell, .work, .band-inner, .chat .msg, .ask-cta, .contact-info, .contact-form'
 )
 revealTargets.forEach(el => el.classList.add('rv'))
 let pending = [...revealTargets]
@@ -46,9 +46,37 @@ const reveal = () => {
 const quickFab = document.getElementById('quickFab')
 
 // scroll 이벤트 + 보조 타이머 이중화 (이벤트가 누락되는 환경 대비)
+// ---- 카운트업 숫자 ----
+const counters = [...document.querySelectorAll('[data-count]')]
+let countersDone = false
+const runCounters = () => {
+  countersDone = true
+  counters.forEach(el => {
+    const target = parseInt(el.dataset.count, 10)
+    const t0 = Date.now(), dur = 1400
+    const iv = setInterval(() => {
+      const p = Math.min(1, (Date.now() - t0) / dur)
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)))
+      if (p >= 1) clearInterval(iv)
+    }, 30)
+  })
+}
+
+const marqueeEl = document.querySelector('.marquee')
 const tick = () => {
   reveal()
+  if (!countersDone && counters.length &&
+      counters[0].getBoundingClientRect().top < window.innerHeight * 0.92) runCounters()
   quickFab.classList.toggle('show', window.scrollY > window.innerHeight * 0.7)
+  // 화면 밖 무한 애니메이션 정지 (GPU 절약)
+  const pastHero = window.scrollY > window.innerHeight * 1.1
+  document.body.classList.toggle('motion-paused', pastHero)
+  const hv = document.querySelector('#heroVideo video')
+  if (hv && hv.src) { pastHero ? hv.pause() : (document.getElementById('heroVideo').classList.contains('playing') && hv.play().catch(() => {})) }
+  if (marqueeEl) {
+    const r = marqueeEl.getBoundingClientRect()
+    marqueeEl.classList.toggle('paused', r.bottom < 0 || r.top > window.innerHeight)
+  }
 }
 window.addEventListener('scroll', tick, { passive: true })
 window.addEventListener('resize', tick, { passive: true })
@@ -84,7 +112,7 @@ form.addEventListener('submit', async (e) => {
   }
 
   submitBtn.disabled = true
-  submitBtn.textContent = '접수 중…'
+  submitBtn.classList.add('sending')
   try {
     const { initializeApp } = await import('https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js')
     const { getDatabase, ref, push } = await import('https://www.gstatic.com/firebasejs/12.12.0/firebase-database.js')
@@ -105,7 +133,7 @@ form.addEventListener('submit', async (e) => {
     setStatus(`접수 중 오류가 발생했습니다. 전화(${PHONE})로 문의해주세요.`, false)
   } finally {
     submitBtn.disabled = false
-    submitBtn.textContent = '의뢰서 보내기'
+    submitBtn.classList.remove('sending')
   }
 })
 
@@ -153,13 +181,15 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
       })
     }
     splitChars(heroEn)
-    gsap.timeline({ defaults: { ease: 'power4.out' } })
+    const intro = gsap.timeline({ defaults: { ease: 'power4.out' } })
       .from('.hero-eyebrow', { y: 18, opacity: 0, duration: .8 })
       .from('.hero-en .ch', { yPercent: 115, opacity: 0, duration: 1, stagger: .035 }, '-=.4')
       .from('.hero-en .spark', { scale: 0, rotation: -120, opacity: 0, duration: .7, ease: 'back.out(2.2)' }, '-=.45')
       .from('.hero-promise', { y: 22, opacity: 0, duration: .8 }, '-=.55')
       .from('.hero-actions .btn', { y: 18, opacity: 0, duration: .6, stagger: .12 }, '-=.5')
-      .from('.hero-scroll', { opacity: 0, duration: .6 }, '-=.3')
+    intro.eventCallback('onComplete', () => intro.kill())
+    // rAF가 멈추는 환경(백그라운드 탭 등)에서도 히어로가 반드시 보이도록 보장
+    setTimeout(() => { if (intro.progress() < 1) intro.progress(1) }, 3500)
   } catch (e) { /* CDN 실패 시 정적 히어로 유지 */ }
 })()
 
@@ -188,7 +218,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
   const show = (i) => {
     cur = (i + items.length) % items.length
     const it = items[cur]
-    lbImg.src = it.img.src.replace('w=1200', 'w=1800')
+    lbImg.src = it.img.src.replace('w=640', 'w=1600').replace('q=55', 'q=75')
     lbImg.alt = it.img.alt
     lbTitle.textContent = it.title
     lbMeta.textContent = it.meta
@@ -252,4 +282,21 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
     })
     el.addEventListener('mouseleave', () => { el.style.transform = '' })
   })
+})()
+
+// ---- 히어로 배경 영상 (데스크톱 전용, 실패 시 사진 유지) ----
+;(() => {
+  const wrap = document.getElementById('heroVideo')
+  if (!wrap) return
+  const video = wrap.querySelector('video')
+  const isMobile = matchMedia('(max-width: 768px), (pointer: coarse)').matches
+  if (REDUCED || isMobile) { video.remove(); return }
+  const hd = innerWidth >= 1280
+  video.src = `https://videos.pexels.com/video-files/7578554/7578554-${hd ? 'hd_1920_1080_30fps' : 'hd_1280_720_30fps'}.mp4`
+  video.addEventListener('canplay', () => {
+    wrap.classList.add('playing')
+    video.play().catch(() => {})
+  }, { once: true })
+  video.addEventListener('error', () => video.remove())
+  video.load()
 })()
