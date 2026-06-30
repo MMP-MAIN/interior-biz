@@ -1,7 +1,19 @@
 // ===== 클로드 인테리어 홈페이지 스크립트 =====
 import { firebaseConfig } from './firebase-config.js'
 
-const PHONE = '010-0000-0000' // 실제 번호로 교체
+const PHONE = '010-6330-5226' // 실제 번호로 교체
+
+// ---- 인트로 리빌 종료 ----
+;(() => {
+  const intro = document.getElementById('intro')
+  if (!intro) return
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.documentElement.classList.add('no-intro'); return
+  }
+  const close = () => { intro.classList.add('done'); setTimeout(() => intro.remove(), 900) }
+  setTimeout(close, 2100)
+  intro.addEventListener('click', close)
+})()
 
 // ---- 상단바 스크롤 효과 ----
 const topbar = document.getElementById('topbar')
@@ -17,20 +29,35 @@ gnb.querySelectorAll('a').forEach(a => a.addEventListener('click', () => gnb.cla
 
 // ---- 시공사례 필터 ----
 const filterTabs = document.getElementById('filterTabs')
-const works = document.querySelectorAll('#portfolioGrid .work')
-filterTabs.addEventListener('click', (e) => {
-  const btn = e.target.closest('button')
-  if (!btn) return
-  filterTabs.querySelectorAll('button').forEach(b => b.classList.remove('active'))
-  btn.classList.add('active')
-  const f = btn.dataset.filter
-  works.forEach(w => w.classList.toggle('hidden', f !== 'all' && w.dataset.cat !== f))
+if (filterTabs) {
+  const works = document.querySelectorAll('#portfolioGrid .work')
+  filterTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('button')
+    if (!btn) return
+    filterTabs.querySelectorAll('button').forEach(b => b.classList.remove('active'))
+    btn.classList.add('active')
+    const f = btn.dataset.filter
+    works.forEach(w => w.classList.toggle('hidden', f !== 'all' && w.dataset.cat !== f))
+  })
+}
+
+// ---- PROJECT 전용 오버레이 열기/닫기 ----
+const projectView = document.getElementById('projectView')
+const openProjects = () => { projectView.classList.add('open'); document.body.style.overflow = 'hidden' }
+const closeProjects = () => { projectView.classList.remove('open'); document.body.style.overflow = '' }
+document.getElementById('closeProjects')?.addEventListener('click', closeProjects)
+// PROJECT 진입점: 섹션 버튼 + 내비/히어로의 #portfolio 링크
+document.querySelectorAll('[data-open-projects], a[href="#portfolio"]').forEach(el => {
+  el.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); gnb.classList.remove('open'); openProjects() })
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && projectView.classList.contains('open') && !document.querySelector('.lightbox.open')) closeProjects()
 })
 
 // ---- 스크롤 리빌 모션 ----
 const revealTargets = document.querySelectorAll(
   '.section-eyebrow, .section-title, .section-desc, .standard-grid article, ' +
-  '.bento-cell, .work, .band-inner, .chat .msg, .ask-cta, .contact-info, .contact-form'
+  '.bento-cell, .msg-big span, .chat .msg, .ask-cta, .contact-info, .contact-form'
 )
 revealTargets.forEach(el => el.classList.add('rv'))
 let pending = [...revealTargets]
@@ -89,6 +116,15 @@ const form = document.getElementById('inquiryForm')
 const submitBtn = document.getElementById('submitBtn')
 const formStatus = document.getElementById('formStatus')
 
+// 유형 선택 (상가/아파트/브랜딩)
+const typeCards = document.getElementById('typeCards')
+let selectedType = '상가'
+typeCards?.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  typeCards.querySelectorAll('button').forEach(x => x.classList.remove('active'))
+  b.classList.add('active'); selectedType = b.dataset.value
+})
+
 const configReady = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes('YOUR_')
 
 const setStatus = (msg, ok) => {
@@ -121,6 +157,8 @@ form.addEventListener('submit', async (e) => {
     await push(ref(db, 'inquiries'), {
       name,
       phone,
+      type: selectedType,
+      budget: form.budget.value.trim(),
       message: form.message.value.trim(),
       status: 'new',
       source: 'homepage',
@@ -168,11 +206,19 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
       ;[...el.childNodes].forEach(node => {
         if (node.nodeType === 3) {
           const frag = document.createDocumentFragment()
-          node.textContent.split('').forEach(ch => {
-            const s = document.createElement('span')
-            s.className = 'ch'
-            s.textContent = ch === ' ' ? '\u00A0' : ch
-            frag.appendChild(s)
+          // \uB2E8\uC5B4 \uB2E8\uC704\uB85C \uBB36\uC5B4 \uB2E8\uC5B4 \uC911\uAC04 \uC904\uBC14\uAFC8 \uBC29\uC9C0 (\uACF5\uBC31\uC5D0\uC11C\uB9CC \uC904\uBC14\uAFC8)
+          node.textContent.split(/(\s+)/).forEach(part => {
+            if (part === '') return
+            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(' ')); return }
+            const word = document.createElement('span')
+            word.className = 'word'
+            part.split('').forEach(ch => {
+              const s = document.createElement('span')
+              s.className = 'ch'
+              s.textContent = ch
+              word.appendChild(s)
+            })
+            frag.appendChild(word)
           })
           el.replaceChild(frag, node)
         } else if (node.nodeType === 1 && !node.classList.contains('spark')) {
@@ -193,51 +239,78 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
   } catch (e) { /* CDN 실패 시 정적 히어로 유지 */ }
 })()
 
-// ---- 갤러리 라이트박스 ----
+// ---- 프로젝트 갤러리 (3열 그리드 → 탭 확대) ----
 ;(() => {
-  const items = [...document.querySelectorAll('.work')].map(w => ({
-    img: w.querySelector('.work-img img'),
-    title: w.querySelector('figcaption h3')?.textContent || '',
-    meta: w.querySelector('figcaption p')?.textContent || ''
-  })).filter(i => i.img)
+  const big = (src) => src.replace('w=640', 'w=1600').replace('w=720', 'w=1600').replace('q=55', 'q=75')
+  const items = [...document.querySelectorAll('.proj-card:not(.proj-soon)')].map(w => {
+    const thumb = w.querySelector('.proj-img img')
+    const list = (w.dataset.photos || '').split('|').filter(Boolean)
+    return {
+      photos: list.length ? list : (thumb ? [big(thumb.src)] : []),
+      title: w.querySelector('.proj-meta h3')?.textContent || '',
+      meta: w.querySelector('.proj-meta p')?.textContent || '',
+      trigger: w.querySelector('.proj-img')
+    }
+  }).filter(i => i.photos.length)
   if (!items.length) return
 
+  // 3열 그리드 갤러리
+  const gv = document.createElement('div')
+  gv.className = 'gallery-view'
+  gv.innerHTML = `<div class="gv-bar container"><span class="gv-title"></span><button class="gv-close" aria-label="닫기">&times;</button></div><div class="gv-scroll"><div class="gv-grid"></div></div>`
+  document.body.appendChild(gv)
+  const gvTitle = gv.querySelector('.gv-title')
+  const gvGrid = gv.querySelector('.gv-grid')
+  let curItem = 0
+
+  // 확대 라이트박스
   const lb = document.createElement('div')
   lb.className = 'lightbox'
-  lb.innerHTML = `
-    <button class="lb-close" aria-label="닫기">&times;</button>
-    <button class="lb-prev" aria-label="이전">&#8249;</button>
-    <figure><img alt="" /><figcaption><strong></strong><span></span></figcaption></figure>
-    <button class="lb-next" aria-label="다음">&#8250;</button>`
+  lb.innerHTML = `<button class="lb-close" aria-label="닫기">&times;</button><button class="lb-prev" aria-label="이전">&#8249;</button><figure><img alt="" /><figcaption><strong></strong><b class="lb-count"></b></figcaption></figure><button class="lb-next" aria-label="다음">&#8250;</button>`
   document.body.appendChild(lb)
-  const lbImg = lb.querySelector('img')
-  const lbTitle = lb.querySelector('strong')
-  const lbMeta = lb.querySelector('figcaption span')
-  let cur = 0
-
-  const show = (i) => {
-    cur = (i + items.length) % items.length
-    const it = items[cur]
-    lbImg.src = it.img.src.replace('w=640', 'w=1600').replace('q=55', 'q=75')
-    lbImg.alt = it.img.alt
+  const lbImg = lb.querySelector('img'), lbTitle = lb.querySelector('strong'), lbCount = lb.querySelector('.lb-count')
+  let curPhoto = 0
+  const renderLB = () => {
+    const it = items[curItem]
+    lbImg.src = it.photos[curPhoto]; lbImg.alt = it.title
     lbTitle.textContent = it.title
-    lbMeta.textContent = it.meta
+    lbCount.textContent = `${curPhoto + 1} / ${it.photos.length}`
   }
-  const open = (i) => { show(i); lb.classList.add('open'); document.body.style.overflow = 'hidden' }
-  const close = () => { lb.classList.remove('open'); document.body.style.overflow = '' }
+  const moveLB = (d) => { const n = items[curItem].photos.length; curPhoto = (curPhoto + d + n) % n; renderLB() }
+  const openLB = (idx) => { curPhoto = idx; renderLB(); lb.classList.add('open') }
+  const closeLB = () => lb.classList.remove('open')
 
-  items.forEach((it, i) => {
-    it.img.closest('.work-img').addEventListener('click', () => open(i))
-  })
-  lb.querySelector('.lb-close').addEventListener('click', close)
-  lb.querySelector('.lb-prev').addEventListener('click', () => show(cur - 1))
-  lb.querySelector('.lb-next').addEventListener('click', () => show(cur + 1))
-  lb.addEventListener('click', (e) => { if (e.target === lb) close() })
+  const openGallery = (i) => {
+    curItem = i
+    const it = items[i]
+    gvTitle.textContent = it.title
+    gvGrid.innerHTML = ''
+    it.photos.forEach((src, idx) => {
+      const im = document.createElement('img')
+      im.loading = 'lazy'; im.src = src; im.alt = `${it.title} ${idx + 1}`
+      im.addEventListener('click', () => openLB(idx))
+      gvGrid.appendChild(im)
+    })
+    gv.querySelector('.gv-scroll').scrollTop = 0
+    gv.classList.add('open'); document.body.style.overflow = 'hidden'
+  }
+  const closeGallery = () => {
+    gv.classList.remove('open')
+    document.body.style.overflow = projectView.classList.contains('open') ? 'hidden' : ''
+  }
+
+  items.forEach((it, i) => it.trigger.addEventListener('click', (e) => { e.preventDefault(); openGallery(i) }))
+  gv.querySelector('.gv-close').addEventListener('click', closeGallery)
+  lb.querySelector('.lb-close').addEventListener('click', closeLB)
+  lb.querySelector('.lb-prev').addEventListener('click', () => moveLB(-1))
+  lb.querySelector('.lb-next').addEventListener('click', () => moveLB(1))
+  lb.addEventListener('click', (e) => { if (e.target === lb) closeLB() })
   document.addEventListener('keydown', (e) => {
-    if (!lb.classList.contains('open')) return
-    if (e.key === 'Escape') close()
-    if (e.key === 'ArrowLeft') show(cur - 1)
-    if (e.key === 'ArrowRight') show(cur + 1)
+    if (lb.classList.contains('open')) {
+      if (e.key === 'Escape') closeLB()
+      if (e.key === 'ArrowLeft') moveLB(-1)
+      if (e.key === 'ArrowRight') moveLB(1)
+    } else if (gv.classList.contains('open') && e.key === 'Escape') closeGallery()
   })
 })()
 
@@ -265,7 +338,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
   loop()
 
   // 프로젝트 사진 위: VIEW 모드
-  document.querySelectorAll('.work-img').forEach(el => {
+  document.querySelectorAll('.proj-card .proj-img').forEach(el => {
     el.addEventListener('mouseenter', () => ring.classList.add('view'))
     el.addEventListener('mouseleave', () => ring.classList.remove('view'))
   })
