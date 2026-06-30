@@ -27,6 +27,115 @@ const gnb = document.getElementById('gnb')
 menuToggle.addEventListener('click', () => gnb.classList.toggle('open'))
 gnb.querySelectorAll('a').forEach(a => a.addEventListener('click', () => gnb.classList.remove('open')))
 
+// ---- 히어로 모션 배경 (코드로 만든 흐르는 빛 — 영상 대체) ----
+;(() => {
+  const cv = document.getElementById('heroCanvas')
+  if (!cv || !cv.getContext) return
+  const ctx = cv.getContext('2d')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let W = 0, H = 0, dpr = 1
+  const resize = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.6)
+    W = cv.clientWidth; H = cv.clientHeight
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  }
+  resize(); window.addEventListener('resize', resize, { passive: true })
+
+  // 천천히 떠다니는 부드러운 빛 (따뜻한 회백색, 흑백 톤 유지)
+  const blobs = [
+    { x: .26, y: .34, r: .58, a: .17, sx: .55, sy: .42, p: 0.0 },
+    { x: .72, y: .58, r: .62, a: .13, sx: .48, sy: .66, p: 2.1 },
+    { x: .52, y: .82, r: .52, a: .10, sx: .74, sy: .33, p: 4.0 },
+    { x: .82, y: .20, r: .46, a: .09, sx: .40, sy: .58, p: 1.3 },
+    { x: .12, y: .70, r: .44, a: .08, sx: .62, sy: .50, p: 3.2 }
+  ]
+  const draw = (t) => {
+    const base = ctx.createLinearGradient(0, 0, 0, H)
+    base.addColorStop(0, '#16130f'); base.addColorStop(1, '#090807')
+    ctx.fillStyle = base; ctx.fillRect(0, 0, W, H)
+    ctx.globalCompositeOperation = 'lighter'
+    const m = Math.max(W, H)
+    for (const b of blobs) {
+      const cx = (b.x + Math.sin(t * 0.00007 * b.sx + b.p) * 0.13) * W
+      const cy = (b.y + Math.cos(t * 0.00007 * b.sy + b.p) * 0.13) * H
+      const rad = b.r * m
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad)
+      g.addColorStop(0, 'rgba(243,239,230,' + b.a + ')')
+      g.addColorStop(0.5, 'rgba(214,205,190,' + (b.a * 0.35) + ')')
+      g.addColorStop(1, 'rgba(243,239,230,0)')
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+    }
+    ctx.globalCompositeOperation = 'source-over'
+
+    // === 도면 스케치 — 블루프린트 평면도가 펜으로 그려지는 모션 ===
+    // 1) 은은한 모눈 그리드 (제도지)
+    ctx.lineWidth = 1
+    ctx.strokeStyle = 'rgba(243,239,230,0.05)'
+    const gs = 44
+    for (let gx = (W * 0.5) % gs; gx < W; gx += gs) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke() }
+    for (let gy = (H * 0.5) % gs; gy < H; gy += gs) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke() }
+
+    // 2) 아이소메트릭 3D 룸 (방 골조 + 가구) — 천천히 회전
+    const ISO = 0.5, ISC = 0.866
+    const u = Math.min(W * 0.045, H * 0.072)
+    const Wd = 6.4, Dp = 5.2, Ht = 3.4
+    const ang = Math.sin(t * 0.00005) * 0.52
+    const rcx = Wd / 2, rcy = Dp / 2
+    const iso = (x, y, z) => {
+      const dx = x - rcx, dy = y - rcy
+      const rx = rcx + dx * Math.cos(ang) - dy * Math.sin(ang)
+      const ry = rcy + dx * Math.sin(ang) + dy * Math.cos(ang)
+      return [(rx - ry) * ISC * u, (rx + ry) * ISO * u - z * u]
+    }
+    const box = (bx, by, bz, sx, sy, sz, kind, out) => {
+      const p = (x, y, z) => iso(bx + x, by + y, bz + z)
+      const c = [p(0,0,0),p(sx,0,0),p(sx,sy,0),p(0,sy,0),p(0,0,sz),p(sx,0,sz),p(sx,sy,sz),p(0,sy,sz)]
+      const E = [[0,1],[1,2],[2,3],[3,0],[0,4],[1,5],[2,6],[3,7],[4,5],[5,6],[6,7],[7,4]]
+      for (const [i, j] of E) out.push({ k: kind, a: c[i], b: c[j] })
+    }
+    const items = []
+    box(0, 0, 0, Wd, Dp, Ht, 'l', items)             // 방 골조
+    box(0.5, 1.0, 0, 1.1, 2.6, 0.8, 'f', items)      // 소파
+    box(2.7, 1.8, 0, 2.3, 1.8, 0, 'f', items)        // 러그(바닥)
+    box(3.0, 2.1, 0, 1.6, 1.0, 0.45, 'f', items)     // 테이블
+    box(4.7, 0.4, 0, 1.5, 2.0, 0.55, 'f', items)     // 침대
+    box(0.45, 4.1, 0, 3.6, 0.85, 1.0, 'f', items)    // 주방 카운터
+    const cc = iso(rcx, rcy, Ht / 2)
+    const ox = W * 0.5 - cc[0], oy = H * 0.52 - cc[1]
+    for (const it of items) { it.a = [it.a[0] + ox, it.a[1] + oy]; it.b = [it.b[0] + ox, it.b[1] + oy] }
+    const len = (it) => Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1])
+    let total = 0; for (const it of items) total += len(it)
+
+    // 3) 그리는 진행 (그렸다 → 머물고 → 페이드 → 다시)
+    const period = 11000
+    const cyc = (t % period) / period
+    const ease = (x) => 1 - Math.pow(1 - x, 3)
+    const prog = ease(Math.min(1, cyc / 0.66))
+    let alpha = 1
+    if (cyc < 0.04) alpha = cyc / 0.04
+    else if (cyc > 0.90) alpha = Math.max(0, (1 - cyc) / 0.10)
+    let drawLen = prog * total, acc = 0
+    ctx.lineWidth = 1.5
+    for (const it of items) {
+      const L = len(it); if (L < 0.001) continue
+      let f = (drawLen - acc) / L; acc += L
+      if (f <= 0) continue; if (f > 1) f = 1
+      ctx.strokeStyle = 'rgba(243,239,230,' + (it.k === 'f' ? 0.38 : 0.44) * alpha + ')'
+      ctx.beginPath()
+      ctx.moveTo(it.a[0], it.a[1])
+      ctx.lineTo(it.a[0] + (it.b[0] - it.a[0]) * f, it.a[1] + (it.b[1] - it.a[1]) * f)
+      ctx.stroke()
+    }
+  }
+  if (reduced) { draw(6000); return }
+  const loop = (t) => {
+    if (!document.body.classList.contains('motion-paused')) draw(t)
+    requestAnimationFrame(loop)
+  }
+  requestAnimationFrame(loop)
+})()
+
 // ---- 시공사례 필터 ----
 const filterTabs = document.getElementById('filterTabs')
 if (filterTabs) {
@@ -57,6 +166,7 @@ document.addEventListener('keydown', (e) => {
 // ---- 스크롤 리빌 모션 ----
 const revealTargets = document.querySelectorAll(
   '.section-eyebrow, .section-title, .section-desc, .standard-grid article, ' +
+  '.about-manifesto, .about-sub, .about-select, .about-points li, ' +
   '.bento-cell, .msg-big span, .chat .msg, .ask-cta, .contact-info, .contact-form'
 )
 revealTargets.forEach(el => el.classList.add('rv'))
@@ -362,6 +472,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
   const wrap = document.getElementById('heroVideo')
   if (!wrap) return
   const video = wrap.querySelector('video')
+  if (!video) return
   const isMobile = matchMedia('(max-width: 768px), (pointer: coarse)').matches
   if (REDUCED || isMobile) { video.remove(); return }
   const hd = innerWidth >= 1280
