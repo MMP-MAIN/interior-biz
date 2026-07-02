@@ -152,8 +152,20 @@ if (filterTabs) {
 
 // ---- PROJECT 전용 오버레이 열기/닫기 ----
 const projectView = document.getElementById('projectView')
-const openProjects = () => { projectView.classList.add('open'); document.body.style.overflow = 'hidden' }
-const closeProjects = () => { projectView.classList.remove('open'); document.body.style.overflow = '' }
+const openProjects = () => {
+  projectView.classList.add('open')
+  if (window.__lenis) window.__lenis.stop() // Lenis 정지 → 오버레이 네이티브 스크롤 복구
+  document.documentElement.style.overflow = 'hidden' // html도 잠가야 뒤 본문이 안 밀림
+  document.body.style.overflow = 'hidden'
+  document.body.classList.add('motion-paused') // 오버레이 동안 히어로 캔버스 정지(부하 절감)
+  // 커버 이미지 강제 로드 (오버레이 안에서 lazy 로딩이 안 걸리는 문제 방지)
+  projectView.querySelectorAll('.proj-card .proj-img img').forEach((img) => {
+    img.loading = 'eager'
+    const s = img.getAttribute('src')
+    if (s && !img.complete) img.setAttribute('src', s)
+  })
+}
+const closeProjects = () => { projectView.classList.remove('open'); document.documentElement.style.overflow = ''; document.body.style.overflow = ''; if (window.__lenis) window.__lenis.start() }
 document.getElementById('closeProjects')?.addEventListener('click', closeProjects)
 // PROJECT 진입점: 섹션 버튼 + 내비/히어로의 #portfolio 링크
 document.querySelectorAll('[data-open-projects], a[href="#portfolio"]').forEach(el => {
@@ -162,6 +174,29 @@ document.querySelectorAll('[data-open-projects], a[href="#portfolio"]').forEach(
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && projectView.classList.contains('open') && !document.querySelector('.lightbox.open')) closeProjects()
 })
+// 오버레이 휠 → pv-scroll 직접 스크롤 (Lenis·이벤트 라우팅과 무관하게 보장)
+projectView.addEventListener('wheel', (e) => {
+  if (!projectView.classList.contains('open')) return
+  const sc = projectView.querySelector('.pv-scroll')
+  if (sc) { sc.scrollTop += e.deltaY; e.preventDefault() }
+}, { passive: false })
+
+// ---- 컨설팅/마케팅 탭 필터 ----
+;(() => {
+  const tabs = document.getElementById('clientTabs')
+  if (!tabs) return
+  const items = [...document.querySelectorAll('#clientList li')]
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    tabs.querySelectorAll('button').forEach(x => x.classList.remove('active'))
+    b.classList.add('active')
+    const f = b.dataset.filter
+    items.forEach(li => {
+      const t = (li.querySelector('small') || {}).textContent
+      li.style.display = (f === 'all' || t === f) ? '' : 'none'
+    })
+  })
+})()
 
 // ---- 스크롤 리빌 모션 ----
 const revealTargets = document.querySelectorAll(
@@ -235,7 +270,8 @@ typeCards?.addEventListener('click', (e) => {
   b.classList.add('active'); selectedType = b.dataset.value
 })
 
-const configReady = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes('YOUR_')
+// 견적문의 → FormSubmit.co (계정 불필요, 이메일로 수신)
+const INQUIRY_ENDPOINT = 'https://formsubmit.co/ajax/storm2119@gmail.com'
 
 const setStatus = (msg, ok) => {
   formStatus.textContent = msg
@@ -252,30 +288,30 @@ form.addEventListener('submit', async (e) => {
     return
   }
 
-  if (!configReady) {
-    setStatus(`현재 온라인 접수 준비 중입니다. 전화(${PHONE})로 문의해주세요.`, false)
-    return
-  }
-
   submitBtn.disabled = true
   submitBtn.classList.add('sending')
   try {
-    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js')
-    const { getDatabase, ref, push } = await import('https://www.gstatic.com/firebasejs/12.12.0/firebase-database.js')
-    const app = initializeApp(firebaseConfig)
-    const db = getDatabase(app)
-    await push(ref(db, 'inquiries'), {
-      name,
-      phone,
-      type: selectedType,
-      budget: form.budget.value.trim(),
-      message: form.message.value.trim(),
-      status: 'new',
-      source: 'homepage',
-      createdAt: new Date().toISOString()
+    const res = await fetch(INQUIRY_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        _subject: '[위코컴퍼니] 새 견적문의',
+        _template: 'table',
+        _captcha: 'false',
+        이름: name,
+        연락처: phone,
+        유형: selectedType,
+        예산: form.budget.value.trim() || '미입력',
+        문의내용: form.message.value.trim() || '미입력'
+      })
     })
-    form.reset()
-    setStatus('의뢰서가 접수되었습니다. 검토 후 진행 가능 여부와 함께 연락드리겠습니다.', true)
+    const data = await res.json().catch(() => ({}))
+    if (res.ok && (data.success === 'true' || data.success === true)) {
+      form.reset()
+      setStatus('의뢰서가 접수되었습니다. 검토 후 진행 가능 여부와 함께 연락드리겠습니다.', true)
+    } else {
+      throw new Error(data.message || 'submit failed')
+    }
   } catch (err) {
     console.error(err)
     setStatus(`접수 중 오류가 발생했습니다. 전화(${PHONE})로 문의해주세요.`, false)
@@ -294,6 +330,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
   try {
     const { default: Lenis } = await import('https://cdn.jsdelivr.net/npm/lenis@1.3.4/+esm')
     const lenis = new Lenis({ autoRaf: true, duration: 1.15 })
+    window.__lenis = lenis // 오버레이에서 정지/재개 위해 노출
     document.documentElement.style.scrollBehavior = 'auto'
     document.querySelectorAll('a[href^="#"]').forEach(a => {
       const href = a.getAttribute('href')
@@ -367,7 +404,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
   // 3열 그리드 갤러리
   const gv = document.createElement('div')
   gv.className = 'gallery-view'
-  gv.innerHTML = `<div class="gv-bar container"><span class="gv-title"></span><button class="gv-close" aria-label="닫기">&times;</button></div><div class="gv-scroll"><div class="gv-grid"></div></div>`
+  gv.innerHTML = `<div class="gv-bar container"><span class="gv-title"></span><button class="gv-close" aria-label="닫기">&times;</button></div><div class="gv-scroll" data-lenis-prevent><div class="gv-grid"></div></div>`
   document.body.appendChild(gv)
   const gvTitle = gv.querySelector('.gv-title')
   const gvGrid = gv.querySelector('.gv-grid')
