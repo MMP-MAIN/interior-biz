@@ -22,6 +22,8 @@ export const SCHEDULE_CATEGORIES = [
   { value: '상담', color: '#555' },
   { value: '자재', color: '#888' },
   { value: '미팅', color: '#333' },
+  { value: '검수', color: '#444' },
+  { value: '결제', color: '#666' },
   { value: '기타', color: '#aaa' }
 ]
 

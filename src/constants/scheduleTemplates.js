@@ -1,0 +1,61 @@
+// 표준 인테리어 공정 순서 템플릿
+// duration: 일수 (해당 공정 표준 작업일)
+// dependsOn: 선행 공정 인덱스 (자동 일정 생성 시)
+
+export const SCHEDULE_TEMPLATES = {
+  '아파트 올수리 (33평 표준)': [
+    { name: '철거공사', duration: 3, dependsOn: -1, color: '#222' },
+    { name: '설비공사 (배관)', duration: 2, dependsOn: 0, color: '#333' },
+    { name: '전기공사 (배선)', duration: 2, dependsOn: 0, color: '#444' },
+    { name: '목공사', duration: 5, dependsOn: 1, color: '#555' },
+    { name: '샷시공사', duration: 2, dependsOn: 0, color: '#666' },
+    { name: '타일공사', duration: 4, dependsOn: 1, color: '#777' },
+    { name: '도배·도장 준비', duration: 1, dependsOn: 3, color: '#888' },
+    { name: '도장공사', duration: 2, dependsOn: 6, color: '#999' },
+    { name: '필름공사', duration: 2, dependsOn: 7, color: '#aaa' },
+    { name: '도배공사', duration: 3, dependsOn: 7, color: '#bbb' },
+    { name: '마루공사', duration: 2, dependsOn: 9, color: '#ccc' },
+    { name: '주방공사', duration: 3, dependsOn: 5, color: '#777' },
+    { name: '욕실공사', duration: 4, dependsOn: 5, color: '#888' },
+    { name: '조명·전기 마감', duration: 1, dependsOn: 10, color: '#999' },
+    { name: '입주청소', duration: 1, dependsOn: 13, color: '#aaa' },
+    { name: '검수 및 인계', duration: 1, dependsOn: 14, color: '#111' },
+  ],
+  '아파트 부분수리': [
+    { name: '철거공사', duration: 1, dependsOn: -1, color: '#222' },
+    { name: '도배·장판 철거', duration: 1, dependsOn: 0, color: '#333' },
+    { name: '도배공사', duration: 2, dependsOn: 1, color: '#555' },
+    { name: '장판/마루 시공', duration: 1, dependsOn: 2, color: '#666' },
+    { name: '청소·마무리', duration: 1, dependsOn: 3, color: '#888' },
+  ],
+  '상가 인테리어 (20평 카페)': [
+    { name: '실측 및 도면 확정', duration: 2, dependsOn: -1, color: '#111' },
+    { name: '철거공사', duration: 2, dependsOn: 0, color: '#222' },
+    { name: '설비·전기 (간판/조명선)', duration: 3, dependsOn: 1, color: '#444' },
+    { name: '바닥·벽체 보수', duration: 2, dependsOn: 1, color: '#555' },
+    { name: '목공사 (카운터·가벽)', duration: 4, dependsOn: 2, color: '#666' },
+    { name: '타일·도장 마감', duration: 3, dependsOn: 4, color: '#777' },
+    { name: '주방 설비 (싱크·후드)', duration: 3, dependsOn: 5, color: '#888' },
+    { name: '조명·간판 설치', duration: 2, dependsOn: 5, color: '#999' },
+    { name: '집기 반입·세팅', duration: 2, dependsOn: 7, color: '#aaa' },
+    { name: '시운전 및 인수', duration: 1, dependsOn: 8, color: '#111' },
+  ],
+  '욕실 단독 리모델링': [
+    { name: '철거', duration: 1, dependsOn: -1, color: '#222' },
+    { name: '설비 (급배수)', duration: 2, dependsOn: 0, color: '#444' },
+    { name: '전기 (조명·환풍)', duration: 1, dependsOn: 0, color: '#555' },
+    { name: '방수공사', duration: 1, dependsOn: 1, color: '#666' },
+    { name: '타일공사', duration: 2, dependsOn: 3, color: '#777' },
+    { name: '위생도기 설치', duration: 1, dependsOn: 4, color: '#888' },
+    { name: '실리콘·마감', duration: 1, dependsOn: 5, color: '#999' },
+  ],
+  '주방 단독 리모델링': [
+    { name: '철거', duration: 1, dependsOn: -1, color: '#222' },
+    { name: '설비 (가스·배관)', duration: 1, dependsOn: 0, color: '#444' },
+    { name: '전기 (콘센트·조명)', duration: 1, dependsOn: 0, color: '#555' },
+    { name: '타일·벽체 마감', duration: 2, dependsOn: 1, color: '#666' },
+    { name: '싱크대 제작 (실측~제작)', duration: 7, dependsOn: 0, color: '#888' },
+    { name: '싱크대 설치', duration: 1, dependsOn: 4, color: '#999' },
+    { name: '후드·가전 설치', duration: 1, dependsOn: 5, color: '#aaa' },
+  ],
+}

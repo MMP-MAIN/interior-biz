@@ -7,6 +7,12 @@
       "runtimeArgs": ["./node_modules/.bin/vite"],
       "port": 3001,
       "autoPort": true
+    },
+    {
+      "name": "homepage",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "4310", "-d", "homepage"],
+      "port": 4310
     }
   ]
 }
